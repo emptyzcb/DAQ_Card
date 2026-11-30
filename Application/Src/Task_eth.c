@@ -1,5 +1,7 @@
 #include "sys.h"
 #include <stdarg.h>
+#include "network_mirror.h"
+#include "udp_reply_scheduler.h"
 
 /*
  * 以太网服务任务（承载原 RS485 业务）
@@ -28,102 +30,146 @@ static bsp_w5500_netinfo_t g_eth_netinfo =
   { 0x02U, 0x00U, 0x00U, 0x00U, 0x00U, 0x10U },
   { 192U, 168U, 1U, 10U }
 };
-static uint16_t g_eth_port = APP_ETH_TCP_PORT;
 
-/* Bank 2 sectors 4/5 are reserved for network settings; sectors 6/7 hold IO rules. */
+/* Network slots: bank 2 sectors 4/5. Sectors 6/7 belong to IO control. */
 #define NET_SLOT_A 0x08180000UL
 #define NET_SLOT_B 0x081A0000UL
-#define NET_MAGIC  0x4E455431UL
-typedef struct {
-  uint32_t magic, generation;
-  uint8_t ip[4], mask[4], gateway[4];
-  uint16_t port, reserved;
-  uint32_t checksum, marker;
-} NetRecord;
-typedef char net_record_size_must_be_32[(sizeof(NetRecord) == 32U) ? 1 : -1];
-static uint8_t net_reset_pending;
+#define NET_DISCOVERY_PORT 39590U
+#define NET_RESPONSE_PORT 39591U
+static uint16_t g_eth_port = APP_ETH_TCP_PORT;
+static uint8_t g_network_uid[12];
+static uint8_t g_network_reset_pending;
+/* Until checked or written, no redundant flash-backed configuration is guaranteed. */
+static uint8_t g_network_backup_degraded=1U;
+static uint32_t g_network_reset_tick;
+static UdpReplyScheduler g_udp_reply;
 
-static uint32_t net_checksum(const NetRecord *r)
+static int net_udp_begin(const uint8_t *ip,uint16_t port,const uint8_t *data,uint16_t len,void *context)
 {
-  const uint8_t *p = (const uint8_t *)r;
-  uint32_t c = 2166136261UL;
-  unsigned i;
-  for (i = 0; i < 24U; i++) c = (c ^ p[i]) * 16777619UL;
-  return c;
+  (void)context;
+  return BSP_W5500_SocketSetDestination(1U,ip,port) && BSP_W5500_SocketSendBegin(1U,data,len);
+}
+static unsigned net_udp_poll(void *context) { (void)context; return BSP_W5500_SocketSendPoll(1U); }
+static void net_udp_abort(void *context) { (void)context; BSP_W5500_SocketClose(1U); }
+
+static void net_copy_uid_word(uint8_t *out, uint32_t value)
+{
+  out[0]=(uint8_t)(value>>24); out[1]=(uint8_t)(value>>16);
+  out[2]=(uint8_t)(value>>8); out[3]=(uint8_t)value;
 }
 
-static uint32_t net_u32(const uint8_t *p)
-{ return ((uint32_t)p[0]<<24) | ((uint32_t)p[1]<<16) | ((uint32_t)p[2]<<8) | p[3]; }
-
-static uint8_t net_valid(const NetRecord *r)
+static void net_init_identity(void)
 {
-  uint32_t ip = net_u32(r->ip), mask = net_u32(r->mask), gw = net_u32(r->gateway);
-  uint32_t host = ip & ~mask;
-  if (r->magic != NET_MAGIC || r->marker != ~NET_MAGIC || r->checksum != net_checksum(r) ||
-      r->port == 0U || r->ip[0] == 0U || r->ip[0] == 127U || r->ip[0] >= 224U ||
-      mask == 0U || mask == 0xFFFFFFFFUL || ((~mask & (~mask + 1U)) != 0U) ||
-      host == 0U || host == ~mask) return 0U;
-  if (gw != 0U && ((gw & mask) != (ip & mask) || (gw & ~mask) == 0U ||
-                    (gw & ~mask) == ~mask || gw == ip)) return 0U;
-  return 1U;
+  uint32_t hash = 2166136261UL; unsigned i;
+  net_copy_uid_word(g_network_uid, HAL_GetUIDw0());
+  net_copy_uid_word(g_network_uid+4, HAL_GetUIDw1());
+  net_copy_uid_word(g_network_uid+8, HAL_GetUIDw2());
+  for (i=0U; i<12U; ++i) hash = (hash ^ g_network_uid[i]) * 16777619UL;
+  /* Locally administered unicast MAC, deterministically derived from the UID. */
+  g_eth_netinfo.mac[0]=0x02U; g_eth_netinfo.mac[1]=g_network_uid[0] ^ g_network_uid[8];
+  g_eth_netinfo.mac[2]=(uint8_t)(hash>>24); g_eth_netinfo.mac[3]=(uint8_t)(hash>>16);
+  g_eth_netinfo.mac[4]=(uint8_t)(hash>>8); g_eth_netinfo.mac[5]=(uint8_t)hash;
 }
 
 static void net_load(void)
 {
-  const NetRecord *a = (const NetRecord *)NET_SLOT_A, *b = (const NetRecord *)NET_SLOT_B, *r = 0;
-  uint8_t av = net_valid(a), bv = net_valid(b);
-  if (av && bv) r = ((int32_t)(b->generation - a->generation) > 0) ? b : a;
-  else if (av) r = a; else if (bv) r = b;
-  if (r) { memcpy(g_eth_netinfo.ip,r->ip,4); memcpy(g_eth_netinfo.subnet,r->mask,4);
-           memcpy(g_eth_netinfo.gateway,r->gateway,4); g_eth_port = r->port; }
+  const NetworkRecord *a=(const NetworkRecord *)NET_SLOT_A, *b=(const NetworkRecord *)NET_SLOT_B;
+  int selected=network_record_select(a,b); const NetworkRecord *r=selected==1 ? a : b;
+  if (selected != 0) {
+    memcpy(g_eth_netinfo.ip,r->ip,4); memcpy(g_eth_netinfo.subnet,r->mask,4);
+    memcpy(g_eth_netinfo.gateway,r->gateway,4); g_eth_port=r->port;
+  }
 }
 
-static uint8_t net_save(NetRecord *r)
+static int net_write_slot(unsigned slot, const NetworkRecord *r, void *context)
 {
-  const NetRecord *a = (const NetRecord *)NET_SLOT_A, *b = (const NetRecord *)NET_SLOT_B;
-  uint8_t av = net_valid(a), bv = net_valid(b), write_b;
-  uint32_t addr, error = 0U;
-  FLASH_EraseInitTypeDef erase = {0};
-  static NetRecord word __ALIGNED(32);
-  write_b = av && (!bv || (int32_t)(a->generation - b->generation) >= 0);
-  r->generation = (av || bv) ? ((write_b ? a->generation : b->generation) + 1U) : 1U;
-  r->magic = NET_MAGIC; r->marker = ~NET_MAGIC; r->reserved = 0U;
-  r->checksum = net_checksum(r);
-  if (!net_valid(r)) return 0U;
-  addr = write_b ? NET_SLOT_B : NET_SLOT_A;
-  erase.TypeErase = FLASH_TYPEERASE_SECTORS; erase.Banks = FLASH_BANK_2;
-  erase.Sector = write_b ? FLASH_SECTOR_5 : FLASH_SECTOR_4;
-  erase.NbSectors = 1U; erase.VoltageRange = FLASH_VOLTAGE_RANGE_3;
-  if (HAL_FLASH_Unlock() != HAL_OK) return 0U;
-  word = *r;
-  if (HAL_FLASHEx_Erase(&erase, &error) != HAL_OK ||
-      HAL_FLASH_Program(FLASH_TYPEPROGRAM_FLASHWORD, addr, (uint32_t)&word) != HAL_OK)
-  { HAL_FLASH_Lock(); return 0U; }
+  uint32_t address=slot==1U ? NET_SLOT_A : NET_SLOT_B;
+  uint32_t sector=slot==1U ? FLASH_SECTOR_4 : FLASH_SECTOR_5, error=0U;
+  FLASH_EraseInitTypeDef erase={0}; static NetworkRecord word __ALIGNED(32);
+  (void)context;
+  erase.TypeErase=FLASH_TYPEERASE_SECTORS; erase.Banks=FLASH_BANK_2;
+  erase.Sector=sector; erase.NbSectors=1U; erase.VoltageRange=FLASH_VOLTAGE_RANGE_3;
+  word=*r;
+  if (HAL_FLASH_Unlock()!=HAL_OK) return 0U;
+  if (HAL_FLASHEx_Erase(&erase,&error)!=HAL_OK ||
+      HAL_FLASH_Program(FLASH_TYPEPROGRAM_FLASHWORD,address,(uint32_t)&word)!=HAL_OK) {
+    HAL_FLASH_Lock(); return 0U;
+  }
   HAL_FLASH_Lock();
-  SCB_InvalidateDCache_by_Addr((uint32_t *)addr, 32);
-  return net_valid((const NetRecord *)addr);
+  SCB_InvalidateDCache_by_Addr((uint32_t *)address,32);
+  return network_record_valid((const NetworkRecord *)address) &&
+         memcmp((const void *)address,r,sizeof(*r))==0 ? 1U : 0U;
 }
 
-/* Private Modbus TCP function 0x42: read or atomically save network settings. */
-static uint16_t net_handle(const uint8_t *req, uint16_t len, uint8_t *out)
+static unsigned net_save(NetworkRecord *r)
 {
-  uint8_t cmd, status = 0U;
-  uint16_t n;
-  NetRecord r;
-  if (len < 9U || req[6] != 1U || req[7] != 0x42U) return 0U;
-  cmd = req[8];
-  if (cmd == 1U && len == 9U) {
-    memcpy(out+10,g_eth_netinfo.ip,4); memcpy(out+14,g_eth_netinfo.subnet,4);
-    memcpy(out+18,g_eth_netinfo.gateway,4); out[22] = (uint8_t)(g_eth_port>>8); out[23] = (uint8_t)g_eth_port;
-    n = 24U;
-  } else if (cmd == 2U && len == 23U) {
-    memset(&r,0,sizeof(r)); memcpy(r.ip,req+9,4); memcpy(r.mask,req+13,4); memcpy(r.gateway,req+17,4);
-    r.port = (uint16_t)(((uint16_t)req[21]<<8)|req[22]);
-    if (!net_save(&r)) status = 1U; else net_reset_pending = 1U;
-    n = 10U;
-  } else { status = 2U; n = 10U; }
-  memcpy(out,req,4); out[4]=0U; out[5]=(uint8_t)(n-6U); out[6]=req[6]; out[7]=0x42U; out[8]=cmd; out[9]=status;
+  unsigned result;
+  if (g_network_reset_pending) return NETWORK_MIRROR_FAILED;
+  result=network_mirror_commit(r,(const NetworkRecord *)NET_SLOT_A,(const NetworkRecord *)NET_SLOT_B,net_write_slot,0);
+  g_network_backup_degraded=(result==NETWORK_MIRROR_COMPLETE) ? 0U : 1U;
+  return result;
+}
+
+/* Private Modbus TCP function 0x42: read or save the selected board's settings. */
+static uint16_t net_handle_tcp(const uint8_t *req, uint16_t len, uint8_t *out)
+{
+  NetworkRecord next; uint16_t n=10U; uint8_t status=0U;
+  if (len<9U || req[6]!=1U) return 0U;
+  if (req[8]==1U && len==9U) {
+    memcpy(out+10,g_network_uid,12); memcpy(out+22,g_eth_netinfo.ip,4);
+    memcpy(out+26,g_eth_netinfo.subnet,4); memcpy(out+30,g_eth_netinfo.gateway,4);
+    out[34]=(uint8_t)(g_eth_port>>8); out[35]=(uint8_t)g_eth_port; n=36U;
+  } else if (req[8]==3U && len==9U) {
+    status=g_network_backup_degraded ? 3U : 0U;
+  } else if (req[8]==2U && len==23U) {
+    memset(&next,0,sizeof(next)); memcpy(next.ip,req+9,4); memcpy(next.mask,req+13,4);
+    memcpy(next.gateway,req+17,4); next.port=(uint16_t)(((uint16_t)req[21]<<8)|req[22]);
+    unsigned save=net_save(&next);
+    if (save==NETWORK_MIRROR_FAILED) status=1U;
+    else { if (save==NETWORK_MIRROR_DEGRADED) status=3U; g_network_reset_pending=1U; g_network_reset_tick=HAL_GetTick(); }
+  } else status=2U;
+  memcpy(out,req,4); out[4]=0U; out[5]=(uint8_t)(n-6U);
+  out[6]=req[6]; out[7]=0x42U; out[8]=req[8]; out[9]=status;
   return n;
+}
+
+/* Discovery/configuration uses broadcast replies, so the PC need not share the IP subnet.
+ * Request: DQNC, version, command, reserved(2), nonce(4), [UID(12), IP/mask/gateway/port].
+ * Response: same header, status at byte 6, UID at 12 and active/new network at 24. */
+static void net_process_udp(void)
+{
+  static const uint8_t broadcast[4]={255U,255U,255U,255U};
+  uint8_t peer[4], request[64], response[38]; uint16_t length, peer_port; unsigned i; uint8_t same_subnet=1U; NetworkRecord next;
+  if (BSP_W5500_SocketStatus(1U)!=BSP_W5500_SOCK_UDP) {
+    memset(&g_udp_reply,0,sizeof(g_udp_reply));
+    if (g_network_reset_pending) return;
+    (void)BSP_W5500_SocketOpen(1U,BSP_W5500_SN_MR_UDP,NET_DISCOVERY_PORT); return;
+  }
+  udp_reply_tick(&g_udp_reply,HAL_GetTick(),net_udp_begin,net_udp_poll,net_udp_abort,0);
+  if (udp_reply_busy(&g_udp_reply) || g_network_reset_pending) return;
+  length=BSP_W5500_SocketRecvUdp(1U,request,sizeof(request),peer,&peer_port);
+  if (length==0U || peer_port==0U) return;
+  if ((length!=12U && length!=38U) || memcmp(request,"DQNC",4)!=0 || request[4]!=1U ||
+      (request[5]!=1U && request[5]!=2U)) return;
+  if ((request[5]==1U && length!=12U) || (request[5]==2U && length!=38U)) return;
+  if (request[5]==2U && memcmp(request+12,g_network_uid,12)!=0) return;
+  memset(response,0,sizeof(response)); memcpy(response,request,12); response[6]=0U;
+  memcpy(response+12,g_network_uid,12);
+  if (request[5]==2U) {
+    memset(&next,0,sizeof(next)); memcpy(next.ip,request+24,4); memcpy(next.mask,request+28,4);
+    memcpy(next.gateway,request+32,4); next.port=(uint16_t)(((uint16_t)request[36]<<8)|request[37]);
+    unsigned save=net_save(&next);
+    if (save==NETWORK_MIRROR_FAILED) response[6]=1U;
+    else { if (save==NETWORK_MIRROR_DEGRADED) response[6]=3U; g_network_reset_pending=1U; g_network_reset_tick=HAL_GetTick(); }
+    memcpy(response+24,request+24,14);
+  } else {
+    memcpy(response+24,g_eth_netinfo.ip,4); memcpy(response+28,g_eth_netinfo.subnet,4);
+    memcpy(response+32,g_eth_netinfo.gateway,4); response[36]=(uint8_t)(g_eth_port>>8); response[37]=(uint8_t)g_eth_port;
+  }
+  for (i=0U; i<4U; ++i) if ((peer[i]&g_eth_netinfo.subnet[i]) != (g_eth_netinfo.ip[i]&g_eth_netinfo.subnet[i])) same_subnet=0U;
+  /* Queue both replies; send completion is checked on later task iterations. */
+  if (udp_reply_queue(&g_udp_reply,response,same_subnet ? peer : broadcast,peer_port,NET_RESPONSE_PORT))
+    udp_reply_tick(&g_udp_reply,HAL_GetTick(),net_udp_begin,net_udp_poll,net_udp_abort,0);
 }
 
 static uint8_t  g_eth_rx_buf[APP_ETH_RX_BUF_SIZE];
@@ -186,7 +232,10 @@ static uint8_t eth_init(void)
   printf("[ETH] W5500 init OK: VERSIONR=0x%02X\r\n", (unsigned int)version);
   printf("[ETH] diag=checked-PHY-read FW=%s\r\n", APP_FIRMWARE_VERSION);
 
+  net_init_identity();
   net_load();
+  /* Upgrade older single-copy records by repairing only the inactive slot. */
+  g_network_backup_degraded=(network_mirror_repair((const NetworkRecord *)NET_SLOT_A,(const NetworkRecord *)NET_SLOT_B,net_write_slot,0)==NETWORK_MIRROR_COMPLETE) ? 0U : 1U;
   BSP_W5500_SetNetInfo(&g_eth_netinfo);
 
   for (uint8_t i = 0U; i < 4U; i++)
@@ -260,7 +309,9 @@ static uint8_t eth_process_stream(void)
       return 0U;
     }
 
-    response_length = (g_eth_rx_buf[7] == 0x42U) ? net_handle(g_eth_rx_buf, adu_length, g_eth_tx_buf) : MODBUS_TCP_HandleAdu(g_eth_rx_buf,
+    response_length = (g_eth_rx_buf[7] == 0x42U)
+      ? net_handle_tcp(g_eth_rx_buf, adu_length, g_eth_tx_buf)
+      : MODBUS_TCP_HandleAdu(g_eth_rx_buf,
                                             adu_length,
                                             g_eth_tx_buf,
                                             (uint16_t)sizeof(g_eth_tx_buf));
@@ -268,10 +319,8 @@ static uint8_t eth_process_stream(void)
         (BSP_W5500_SocketSend(0U, g_eth_tx_buf, response_length) == 0U))
     {
       printf("[ETH] TX %u bytes failed\r\n", (unsigned int)response_length);
-      if (net_reset_pending) { vTaskDelay(pdMS_TO_TICKS(100U)); NVIC_SystemReset(); }
       return 0U;
     }
-    if (net_reset_pending) { vTaskDelay(pdMS_TO_TICKS(100U)); NVIC_SystemReset(); }
 
     g_eth_rx_length = (uint16_t)(g_eth_rx_length - adu_length);
     if (g_eth_rx_length > 0U)
@@ -321,6 +370,8 @@ static void eth_process(void)
   {
     return;
   }
+
+  net_process_udp();
 
   sock_state = BSP_W5500_SocketStatus(0U);
 
@@ -429,6 +480,9 @@ void AppTask_Eth(void *argument)
   for (;;)
   {
     eth_process();
+    if (g_network_reset_pending && (uint32_t)(HAL_GetTick()-g_network_reset_tick)>=300U &&
+        (!udp_reply_busy(&g_udp_reply) || (uint32_t)(HAL_GetTick()-g_network_reset_tick)>=5000U))
+      NVIC_SystemReset();
     vTaskDelay(pdMS_TO_TICKS(10U));
   }
 }

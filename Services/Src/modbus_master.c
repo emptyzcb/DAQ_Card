@@ -359,36 +359,36 @@ static uint8_t master_poll_one(const ModbusMasterPollEntry *entry,
   start_tick = HAL_GetTick();
   for (;;)
   {
+    if ((uint32_t)(HAL_GetTick() - start_tick) >= MODBUS_MASTER_RESPONSE_TIMEOUT_MS)
+    {
+      return 0U;
+    }
     int receive_result = RS485_UART_TryReceiveFrame(response,
                                                      (uint16_t)sizeof(response),
                                                      &response_length);
     if (receive_result > 0)
     {
+      /* A late frame from another slave, noise or a corrupt frame must not
+       * prevent a matching response arriving within this request's deadline. */
+      if ((response_length != expected_length) ||
+          (response[0] != entry->slave_addr) ||
+          (response[1] != entry->function) ||
+          (response[2] != (uint8_t)(entry->quantity * 2U)))
+      {
+        RS485_UART_DiagnosticMarkFrame(0U);
+        continue;
+      }
+      received_crc = (uint16_t)(response[response_length - 2U] |
+                                ((uint16_t)response[response_length - 1U] << 8));
+      calculated_crc = MODBUS_RTU_Crc16(response, (uint16_t)(response_length - 2U));
+      if (received_crc != calculated_crc)
+      {
+        RS485_UART_DiagnosticMarkFrame(0U);
+        continue;
+      }
       break;
     }
-    if ((uint32_t)(HAL_GetTick() - start_tick) >= MODBUS_MASTER_RESPONSE_TIMEOUT_MS)
-    {
-      return 0U;
-    }
     vTaskDelay(pdMS_TO_TICKS(1U));
-  }
-
-  if ((response_length != expected_length) ||
-      (response[0] != entry->slave_addr) ||
-      (response[1] != entry->function) ||
-      (response[2] != (uint8_t)(entry->quantity * 2U)))
-  {
-    RS485_UART_DiagnosticMarkFrame(0U);
-    return 0U;
-  }
-
-  received_crc = (uint16_t)(response[response_length - 2U] |
-                            ((uint16_t)response[response_length - 1U] << 8));
-  calculated_crc = MODBUS_RTU_Crc16(response, (uint16_t)(response_length - 2U));
-  if (received_crc != calculated_crc)
-  {
-    RS485_UART_DiagnosticMarkFrame(0U);
-    return 0U;
   }
 
   for (index = 0U; index < entry->quantity; index++)

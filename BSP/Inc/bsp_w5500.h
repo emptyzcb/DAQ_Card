@@ -247,6 +247,9 @@ uint16_t BSP_W5500_SocketTxFree(uint8_t sn);
  * @return 实际接收长度。
  */
 uint16_t BSP_W5500_SocketRecv(uint8_t sn, uint8_t *data, uint16_t len);
+/* Receive a complete UDP datagram and commit RX_RD once. Returns payload length, or 0. */
+uint16_t BSP_W5500_SocketRecvUdp(uint8_t sn, uint8_t *data, uint16_t capacity,
+                                 uint8_t peer_ip[4], uint16_t *peer_port);
 
 /**
  * @brief 向 Socket 发送数据（调用方确认 TxFree 足够）。
@@ -256,6 +259,11 @@ uint16_t BSP_W5500_SocketRecv(uint8_t sn, uint8_t *data, uint16_t len);
  * @return 1=成功，0=失败。
  */
 uint8_t BSP_W5500_SocketSend(uint8_t sn, const uint8_t *data, uint16_t len);
+/* Begin a send without waiting; poll returns 0=pending, 1=sent, 2=failed. */
+uint8_t BSP_W5500_SocketSendBegin(uint8_t sn, const uint8_t *data, uint16_t len);
+uint8_t BSP_W5500_SocketSendPoll(uint8_t sn);
+/* Set UDP destination before using SocketSend; no TCP CONNECT command. */
+uint8_t BSP_W5500_SocketSetDestination(uint8_t sn, const uint8_t *ip, uint16_t port);
 
 /**
  * @brief 通用 SPI 收发（全双工，阻塞式）。

@@ -15,6 +15,7 @@
 #include "bsp_w5500.h"
 
 #include "main.h"
+#include <string.h>
 
 /* SPI4 句柄（W5500 专用，不与其他外设共享） */
 static SPI_HandleTypeDef bsp_w5500_spi;
@@ -575,6 +576,15 @@ uint8_t BSP_W5500_SocketConnect(uint8_t sn, const uint8_t *dip, uint16_t dport)
   return bsp_w5500_cmd(sn, BSP_W5500_CR_CONNECT);
 }
 
+uint8_t BSP_W5500_SocketSetDestination(uint8_t sn, const uint8_t *ip, uint16_t port)
+{
+  uint8_t i;
+  if (sn > 7U || ip == 0 || port == 0U) return 0U;
+  for (i = 0U; i < 4U; ++i) bsp_w5500_sn_write(sn, BSP_W5500_SN_DIPR + i, ip[i]);
+  bsp_w5500_sn_write16(sn, BSP_W5500_SN_DPORT, port);
+  return 1U;
+}
+
 void BSP_W5500_SocketDisconnect(uint8_t sn)
 {
   if (sn <= 7U)
@@ -609,12 +619,32 @@ uint16_t BSP_W5500_SocketRecv(uint8_t sn, uint8_t *data, uint16_t len)
   return len;
 }
 
-uint8_t BSP_W5500_SocketSend(uint8_t sn, const uint8_t *data, uint16_t len)
+uint16_t BSP_W5500_SocketRecvUdp(uint8_t sn, uint8_t *data, uint16_t capacity,
+                                 uint8_t peer_ip[4], uint16_t *peer_port)
+{
+  uint8_t header[8]; uint16_t length, available; uint32_t addrsel;
+  if (sn > 7U || data == 0 || peer_ip == 0 || peer_port == 0) return 0U;
+  available=BSP_W5500_SocketRxSize(sn); if (available < 8U) return 0U;
+  addrsel=bsp_w5500_addrsel(bsp_w5500_rxrd[sn],BSP_W5500_BSB_RXBUF(sn),BSP_W5500_RWB_READ);
+  bsp_w5500_frame_start(addrsel);
+  if (!BSP_W5500_SpiTransfer(0,header,8U)) { bsp_w5500_frame_end(); return 0U; }
+  length=(uint16_t)(((uint16_t)header[6]<<8)|header[7]);
+  if (length > capacity || (uint32_t)length+8U > available) {
+    bsp_w5500_frame_end(); BSP_W5500_SocketClose(sn); return 0U;
+  }
+  if (length && !BSP_W5500_SpiTransfer(0,data,length)) { bsp_w5500_frame_end(); return 0U; }
+  bsp_w5500_frame_end();
+  memcpy(peer_ip,header,4); *peer_port=(uint16_t)(((uint16_t)header[4]<<8)|header[5]);
+  bsp_w5500_rxrd[sn]=(uint16_t)(bsp_w5500_rxrd[sn]+8U+length);
+  bsp_w5500_sn_write16(sn,BSP_W5500_SN_RX_RD,bsp_w5500_rxrd[sn]);
+  if (!bsp_w5500_cmd(sn,BSP_W5500_CR_RECV)) return 0U;
+  return length;
+}
+
+uint8_t BSP_W5500_SocketSendBegin(uint8_t sn, const uint8_t *data, uint16_t len)
 {
   uint32_t addrsel;
-  uint32_t start_tick;
   uint16_t free_size;
-  uint8_t irq;
 
   if ((sn > 7U) || (data == 0) || (len == 0U))
   {
@@ -637,31 +667,39 @@ uint8_t BSP_W5500_SocketSend(uint8_t sn, const uint8_t *data, uint16_t len)
   }
   bsp_w5500_frame_end();
 
-  /* 清除旧结果，更新 TX_WR，提交 SEND，并等待 SEND_OK/TIMEOUT。 */
+  /* 清除旧结果，更新 TX_WR 并提交 SEND；完成状态由调用者查询。 */
   bsp_w5500_sn_write(sn,
                      BSP_W5500_SN_IR,
                      (uint8_t)(BSP_W5500_IR_SEND_OK | BSP_W5500_IR_TIMEOUT));
   bsp_w5500_txwr[sn] = (uint16_t)(bsp_w5500_txwr[sn] + len);
   bsp_w5500_sn_write16(sn, BSP_W5500_SN_TX_WR, bsp_w5500_txwr[sn]);
-  if (bsp_w5500_cmd(sn, BSP_W5500_CR_SEND) == 0U)
-  {
-    return 0U;
+  return bsp_w5500_cmd(sn, BSP_W5500_CR_SEND);
+}
+
+uint8_t BSP_W5500_SocketSendPoll(uint8_t sn)
+{
+  uint8_t irq;
+  if (sn>7U) return 2U;
+  irq=bsp_w5500_sn_read(sn,BSP_W5500_SN_IR);
+  if ((irq&BSP_W5500_IR_SEND_OK)!=0U) {
+    bsp_w5500_sn_write(sn,BSP_W5500_SN_IR,BSP_W5500_IR_SEND_OK); return 1U;
   }
+  if ((irq&BSP_W5500_IR_TIMEOUT)!=0U) {
+    bsp_w5500_sn_write(sn,BSP_W5500_SN_IR,BSP_W5500_IR_TIMEOUT); return 2U;
+  }
+  return 0U;
+}
+
+uint8_t BSP_W5500_SocketSend(uint8_t sn, const uint8_t *data, uint16_t len)
+{
+  uint32_t start_tick; uint8_t result;
+  if (BSP_W5500_SocketSendBegin(sn,data,len)==0U) return 0U;
 
   start_tick = HAL_GetTick();
   do
   {
-    irq = bsp_w5500_sn_read(sn, BSP_W5500_SN_IR);
-    if ((irq & BSP_W5500_IR_SEND_OK) != 0U)
-    {
-      bsp_w5500_sn_write(sn, BSP_W5500_SN_IR, BSP_W5500_IR_SEND_OK);
-      return 1U;
-    }
-    if ((irq & BSP_W5500_IR_TIMEOUT) != 0U)
-    {
-      bsp_w5500_sn_write(sn, BSP_W5500_SN_IR, BSP_W5500_IR_TIMEOUT);
-      return 0U;
-    }
+    result=BSP_W5500_SocketSendPoll(sn);
+    if (result!=0U) return result==1U ? 1U : 0U;
     HAL_Delay(1U);
   } while ((uint32_t)(HAL_GetTick() - start_tick) < BSP_W5500_SEND_TIMEOUT_MS);
 
