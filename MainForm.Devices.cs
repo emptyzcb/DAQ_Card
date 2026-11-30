@@ -160,7 +160,7 @@ internal sealed partial class MainForm
         SaveDevices(deviceSnapshot.Devices.Where(p => p.Id != selected.Id).ToArray());
     }
 
-    private void SaveDevices(IReadOnlyCollection<DeviceProfile> profiles)
+    private bool SaveDevices(IReadOnlyCollection<DeviceProfile> profiles)
     {
         try
         {
@@ -190,8 +190,16 @@ internal sealed partial class MainForm
                 contentTabs.SelectedIndex = 6;
             }
         }
-        catch (Exception ex) { deviceInfo.Text = $"保存失败：{ex.Message}"; }
+        catch (Exception ex) { deviceInfo.Text = $"保存失败：{ex.Message}"; return false; }
         UpdateDeviceConnectionState();
+        return true;
+    }
+
+    private bool SyncDeviceEndpointAfterBoardChange(Guid deviceId, string host, int port)
+    {
+        if (selectedDeviceId!=deviceId || deviceSnapshot is null) return false;
+        try { return SaveDevices(DeviceCatalog.WithUpdatedEndpoint(deviceSnapshot.Devices,deviceId,host,port)); }
+        catch(Exception ex) { deviceInfo.Text=$"保存失败：{ex.Message}"; return false; }
     }
 
     private void OpenSelectedDevice()

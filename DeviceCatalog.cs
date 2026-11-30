@@ -52,6 +52,14 @@ internal sealed class DeviceCatalog
     }
 
     private static string Revision(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+    public static DeviceProfile[] WithUpdatedEndpoint(IEnumerable<DeviceProfile> profiles, Guid id, string host, int port)
+    {
+        var items=profiles.ToArray();
+        if (!items.Any(p => p.Id==id)) throw new InvalidOperationException("当前设备档案已不存在，无法更新地址。");
+        var updated=items.Select(p => p.Id==id ? p with { Host=host, Port=port } : p).ToArray();
+        Validate(updated);
+        return updated;
+    }
     public static void Validate(IReadOnlyCollection<DeviceProfile> items)
     {
         if (items.Count > 500) throw new InvalidDataException("设备档案最多支持 500 项。");

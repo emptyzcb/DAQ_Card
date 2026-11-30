@@ -12,6 +12,17 @@ try
     var device = new DeviceProfile(Guid.NewGuid(), "车间采集板", DeviceCatalog.ProductModel, "192.168.1.10", 5000, 1, 250, "A 产线");
     var saved = first.Save(new[] { device }, empty.Revision);
     Check(saved.Devices.Count == 1 && first.Load().Devices.Single() == device, "round trip failed");
+    var other = device with { Id=Guid.NewGuid(), Name="另一块板卡", Host="192.168.1.30" };
+    var edited=DeviceCatalog.WithUpdatedEndpoint(new[] { device,other },device.Id,"192.168.1.20",6000);
+    Check(edited[0] == device with { Host="192.168.1.20", Port=6000 } && edited[1]==other,
+        "changing endpoint must preserve identity, metadata, order and other devices");
+    var endpointStore=new DeviceCatalog(Path.Combine(folder,"endpoints.json"));
+    var beforeEndpoint=endpointStore.Save(new[] { device,other },endpointStore.Load().Revision);
+    endpointStore.Save(DeviceCatalog.WithUpdatedEndpoint(beforeEndpoint.Devices,device.Id,"192.168.1.20",6000),beforeEndpoint.Revision);
+    var afterRestart=endpointStore.Load().Devices;
+    Check(afterRestart[0]==edited[0] && afterRestart[1]==other,"updated endpoint must survive reload without changing other devices");
+    try { DeviceCatalog.WithUpdatedEndpoint(new[] { device },Guid.NewGuid(),"192.168.1.20",6000); throw new Exception("unknown device accepted"); }
+    catch (InvalidOperationException) { }
     var conflict = false;
     try { second.Save(Array.Empty<DeviceProfile>(), stale.Revision); } catch (IOException) { conflict = true; }
     Check(conflict && first.Load().Devices.Single() == device, "stale window overwrote newer data");

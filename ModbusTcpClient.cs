@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Diagnostics;
 
 namespace IndustrialFieldDataAcquisitionTerminal;
 
@@ -9,6 +10,11 @@ internal sealed class ModbusException : Exception
     public ModbusException(string message) : base(message)
     {
     }
+}
+
+internal sealed class ModbusConnectionLostException : IOException
+{
+    public ModbusConnectionLostException(string message, Exception inner) : base(message,inner) { }
 }
 
 internal interface IModbusRegisterClient
@@ -73,28 +79,37 @@ internal static class ModbusTcpAdu
 
     public static byte[] ReadResponse(NetworkStream stream,
                                       ushort expectedTransactionId,
-                                      byte expectedUnitId)
+                                      byte expectedUnitId,
+                                      int timeoutMs)
     {
-        var header = ReadExact(stream, MbapHeaderLength);
+        var deadline = timeoutMs == Timeout.Infinite ? long.MaxValue :
+            Stopwatch.GetTimestamp() + (long)(timeoutMs * (double)Stopwatch.Frequency / 1000);
+        var header = ReadExact(stream, MbapHeaderLength,deadline);
         var declaredLength = ReadUInt16(header, 4);
         if (declaredLength is < 2 or > 254)
         {
             throw new ModbusException($"Modbus TCP MBAP 长度越界：{declaredLength}。");
         }
 
-        var body = ReadExact(stream, declaredLength - 1);
+        var body = ReadExact(stream, declaredLength - 1,deadline);
         var adu = new byte[MbapHeaderLength + body.Length];
         header.CopyTo(adu, 0);
         body.CopyTo(adu, MbapHeaderLength);
         return ValidateAndExtractResponse(adu, expectedTransactionId, expectedUnitId);
     }
 
-    private static byte[] ReadExact(NetworkStream stream, int count)
+    private static byte[] ReadExact(NetworkStream stream, int count, long deadline)
     {
         var buffer = new byte[count];
         var offset = 0;
         while (offset < count)
         {
+            if (deadline!=long.MaxValue)
+            {
+                var remaining=(deadline-Stopwatch.GetTimestamp())*1000.0/Stopwatch.Frequency;
+                if (remaining<=0) throw new IOException("等待完整 Modbus TCP 响应超时。");
+                stream.ReadTimeout=(int)Math.Clamp(Math.Ceiling(remaining),1,int.MaxValue);
+            }
             var read = stream.Read(buffer, offset, count - offset);
             if (read == 0)
             {
@@ -130,9 +145,10 @@ internal sealed class ModbusTcpClient : IModbusRegisterClient, IDisposable
     public byte UnitId { get; private set; } = 1;
     public bool IsOpen => tcp?.Connected == true && stream != null;
     internal AddressFamily? SocketAddressFamily => tcp?.Client.AddressFamily;
-    public int ReadTimeoutMs { get; set; } = 1000;
+    public int ReadTimeoutMs { get; set; } = 2000;
 
     public event Action<string>? LogMessage;
+    public event Action<Exception>? ConnectionFaulted;
 
     public async Task OpenAsync(string host, int port, byte unitId, CancellationToken cancellationToken)
     {
@@ -149,6 +165,8 @@ internal sealed class ModbusTcpClient : IModbusRegisterClient, IDisposable
         }
 
         var remoteAddress = await ResolveIpv4AddressAsync(host, cancellationToken).ConfigureAwait(false);
+        var conflict = BoardNetworkService.FindLocalConflict(remoteAddress, BoardNetworkService.LocalAddresses());
+        if (conflict != null) throw new BoardAddressConflictException(conflict);
         var client = new TcpClient(AddressFamily.InterNetwork)
         {
             ReceiveTimeout = ReadTimeoutMs,
@@ -266,38 +284,44 @@ internal sealed class ModbusTcpClient : IModbusRegisterClient, IDisposable
             throw new ArgumentOutOfRangeException(nameof(quantity));
         }
 
-        var requestPdu = new byte[5];
-        requestPdu[0] = 0x03;
-        WriteUInt16(requestPdu, 1, startAddress);
-        WriteUInt16(requestPdu, 3, quantity);
-        var responsePdu = TransactPdu(requestPdu);
-
-        var expectedByteCount = quantity * 2;
-        if (responsePdu.Length < 2 ||
-            responsePdu[1] != expectedByteCount ||
-            responsePdu.Length != expectedByteCount + 2)
+        lock (sync)
         {
-            throw new ModbusException($"读寄存器响应长度错误：byteCount={responsePdu.ElementAtOrDefault(1)}。");
-        }
+            var requestPdu = new byte[5];
+            requestPdu[0] = 0x03;
+            WriteUInt16(requestPdu, 1, startAddress);
+            WriteUInt16(requestPdu, 3, quantity);
+            var responsePdu = TransactPdu(requestPdu);
 
-        var values = new ushort[quantity];
-        for (var index = 0; index < quantity; index++)
-        {
-            values[index] = ReadUInt16(responsePdu, 2 + index * 2);
+            var expectedByteCount = quantity * 2;
+            if (responsePdu.Length < 2 ||
+                responsePdu[1] != expectedByteCount ||
+                responsePdu.Length != expectedByteCount + 2)
+            {
+                throw InvalidateConnection(new ModbusException($"读寄存器响应长度错误：byteCount={responsePdu.ElementAtOrDefault(1)}。"));
+            }
+
+            var values = new ushort[quantity];
+            for (var index = 0; index < quantity; index++)
+            {
+                values[index] = ReadUInt16(responsePdu, 2 + index * 2);
+            }
+            return values;
         }
-        return values;
     }
 
     public void WriteSingleRegister(ushort address, ushort value)
     {
-        var requestPdu = new byte[5];
-        requestPdu[0] = 0x06;
-        WriteUInt16(requestPdu, 1, address);
-        WriteUInt16(requestPdu, 3, value);
-        var responsePdu = TransactPdu(requestPdu);
-        if (!responsePdu.AsSpan().SequenceEqual(requestPdu))
+        lock (sync)
         {
-            throw new ModbusException("写单寄存器响应内容不匹配。");
+            var requestPdu = new byte[5];
+            requestPdu[0] = 0x06;
+            WriteUInt16(requestPdu, 1, address);
+            WriteUInt16(requestPdu, 3, value);
+            var responsePdu = TransactPdu(requestPdu);
+            if (!responsePdu.AsSpan().SequenceEqual(requestPdu))
+            {
+                throw InvalidateConnection(new ModbusException("写单寄存器响应内容不匹配。"));
+            }
         }
     }
 
@@ -312,25 +336,28 @@ internal sealed class ModbusTcpClient : IModbusRegisterClient, IDisposable
             throw new ArgumentOutOfRangeException(nameof(expectedResponseLength));
         }
 
-        var requestPdu = new byte[2 + payload.Length];
-        requestPdu[0] = function;
-        requestPdu[1] = command;
-        payload.CopyTo(requestPdu.AsSpan(2));
-        var responsePdu = TransactPdu(requestPdu, responseTimeoutMs);
-
-        if (responsePdu.Length < 3 || responsePdu[1] != command)
+        lock (sync)
         {
-            throw new ModbusException($"IOCF 响应子命令错误：期望 0x{command:X2}。");
-        }
+            var requestPdu = new byte[2 + payload.Length];
+            requestPdu[0] = function;
+            requestPdu[1] = command;
+            payload.CopyTo(requestPdu.AsSpan(2));
+            var responsePdu = TransactPdu(requestPdu, responseTimeoutMs);
 
-        var logicalResponse = new byte[responsePdu.Length + 1];
-        logicalResponse[0] = UnitId;
-        responsePdu.CopyTo(logicalResponse, 1);
-        if (responsePdu[2] == 0 && logicalResponse.Length != expectedResponseLength)
-        {
-            throw new ModbusException($"IOCF 响应长度错误：期望 {expectedResponseLength}，收到 {logicalResponse.Length}。");
+            if (responsePdu.Length < 3 || responsePdu[1] != command)
+            {
+                throw InvalidateConnection(new ModbusException($"自定义功能响应子命令错误：期望 0x{command:X2}。"));
+            }
+
+            var logicalResponse = new byte[responsePdu.Length + 1];
+            logicalResponse[0] = UnitId;
+            responsePdu.CopyTo(logicalResponse, 1);
+            if (responsePdu[2] == 0 && logicalResponse.Length != expectedResponseLength)
+            {
+                throw InvalidateConnection(new ModbusException($"自定义功能响应长度错误：期望 {expectedResponseLength}，收到 {logicalResponse.Length}。"));
+            }
+            return logicalResponse;
         }
-        return logicalResponse;
     }
 
     private byte[] TransactPdu(byte[] requestPdu, int? responseTimeoutMs = null)
@@ -343,13 +370,21 @@ internal sealed class ModbusTcpClient : IModbusRegisterClient, IDisposable
                 throw new InvalidOperationException("以太网尚未连接。");
             }
 
-            s.ReadTimeout = responseTimeoutMs ?? ReadTimeoutMs;
+            var effectiveTimeout=responseTimeoutMs ?? ReadTimeoutMs;
+            s.ReadTimeout = effectiveTimeout;
             var transactionId = nextTransactionId++;
             var requestAdu = ModbusTcpAdu.BuildRequest(transactionId, UnitId, requestPdu);
-            s.Write(requestAdu, 0, requestAdu.Length);
-            Log($"TX  {ToHex(requestAdu)}");
-
-            var responsePdu = ModbusTcpAdu.ReadResponse(s, transactionId, UnitId);
+            byte[] responsePdu;
+            try
+            {
+                s.Write(requestAdu, 0, requestAdu.Length);
+                Log($"TX  {ToHex(requestAdu)}");
+                responsePdu = ModbusTcpAdu.ReadResponse(s, transactionId, UnitId,effectiveTimeout);
+            }
+            catch (Exception ex) when (ex is IOException or SocketException or ModbusException)
+            {
+                throw InvalidateConnection(ex);
+            }
             Log($"RX  TID=0x{transactionId:X4} UNIT={UnitId} PDU={ToHex(responsePdu)}");
 
             var requestFunction = requestPdu[0];
@@ -360,10 +395,18 @@ internal sealed class ModbusTcpClient : IModbusRegisterClient, IDisposable
             }
             if (responsePdu[0] != requestFunction)
             {
-                throw new ModbusException($"响应功能码错误：0x{responsePdu[0]:X2}。");
+                throw InvalidateConnection(new ModbusException($"响应功能码错误：0x{responsePdu[0]:X2}。"));
             }
             return responsePdu;
         }
+    }
+
+    private ModbusConnectionLostException InvalidateConnection(Exception cause)
+    {
+        Close();
+        var error=new ModbusConnectionLostException($"通信超时或报文异常，连接已断开：{cause.Message}",cause);
+        try { ConnectionFaulted?.Invoke(error); } catch { /* A UI/log subscriber must not conceal the transport failure. */ }
+        return error;
     }
 
     private void Log(string message)

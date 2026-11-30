@@ -78,18 +78,18 @@ internal sealed partial class MainForm
     {
         var source = $"RS:{index}:{item.SlaveAddress}:{item.Function:X2}:{offset}";
         return effective.TryGetValue(source, out var config)
-            ? $"{config.Name}: {EngineeringChannel.Format(config.Convert(value))} {config.Unit} (原始 {value})"
+            ? $"{config.Name}: {(double.IsFinite(config.Convert(value)) ? EngineeringChannel.Format(config.Convert(value)) : "计算无效")} {config.Unit} (原始 {value})"
             : $"{value} [0x{value:X4}]";
     }
 
-    private void EditEngineeringChannels()
+    private void EditEngineeringChannels(int? sensorIndex = null)
     {
         if (selectedDeviceId is not Guid id) { SetStatus("请先进入设备，再配置工程量。"); return; }
         try
         {
             if (!rs485Grid.EndEdit()) throw new InvalidOperationException("请先完成 RS485 表格编辑。");
             var sensors = ReadRs485ConfigurationFromGrid();
-            using var dialog = new EngineeringDialog(currentEngineering, sensors);
+            using var dialog = new EngineeringDialog(currentEngineering, sensors, sensorIndex);
             if (dialog.ShowDialog(this) != DialogResult.OK || dialog.Result is null) return;
             var updated = dialog.Result;
             if (updated.SequenceEqual(currentEngineering)) return;
@@ -113,45 +113,71 @@ internal sealed partial class MainForm
 internal sealed class EngineeringDialog : Form
 {
     private readonly DataGridView grid = new();
+    private readonly List<EngineeringChannel> preservedChannels;
     public List<EngineeringChannel>? Result { get; private set; }
-    public EngineeringDialog(IReadOnlyList<EngineeringChannel> existing, IReadOnlyList<Rs485SensorConfig> sensors)
+    public EngineeringDialog(IReadOnlyList<EngineeringChannel> existing, IReadOnlyList<Rs485SensorConfig> sensors, int? sensorIndex = null)
     {
-        Text = "工程量配置 · 两点线性换算";
+        if (sensorIndex is int selected && (selected < 0 || selected >= sensors.Count))
+            throw new ArgumentOutOfRangeException(nameof(sensorIndex));
+        Text = sensorIndex is int current ? $"{sensors[current].Name} · 计算公式" : "工程量与计算公式";
         StartPosition = FormStartPosition.CenterParent;
         MinimumSize = new Size(1050, 550); Size = new Size(1250, 700);
         Font = new Font("Microsoft YaHei UI", 9F); BackColor = UiPalette.Surface;
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(16) };
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 76)); root.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); root.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
-        root.Controls.Add(new Label { Dock = DockStyle.Fill, Text = "勾选需要换算的通道，填写两组对应的原始值与工程值（超出两点时线性外推）。\r\nAD7606 使用有符号原始码；RS485 使用单个无符号 16 位寄存器。RS485 需下载当前采集表后才换算。未匹配项可取消勾选删除。", ForeColor = UiPalette.Ink }, 0, 0);
+        var instructions = new Label { Dock = DockStyle.Fill, Text = "填写公式即可启用，例如 x/10；x 表示原始值。温度为补码时勾选有符号16位。\r\n需要两点换算时勾选下方选项并清空公式；配置后点击保存。RS485 显示换算值需下载当前采集表。", ForeColor = UiPalette.Ink };
+        root.Controls.Add(instructions, 0, 0);
         grid.Dock = DockStyle.Fill; grid.AllowUserToAddRows = false; grid.AllowUserToDeleteRows = false;
         grid.RowHeadersVisible = false; grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
         grid.BackgroundColor = UiPalette.Surface; grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
         grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "use", HeaderText = "启用", FillWeight = 45 });
+        grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "signed", HeaderText = "有符号16位", FillWeight = 70 });
         foreach (var (name, label, weight) in new[] { ("source", "原始通道", 135), ("name", "名称", 100), ("unit", "单位", 65),
-            ("rawLow", "原始点 1", 85), ("valueLow", "工程值 1", 85), ("rawHigh", "原始点 2", 85), ("valueHigh", "工程值 2", 85) })
+            ("rawLow", "原始点 1", 85), ("valueLow", "工程值 1", 85), ("rawHigh", "原始点 2", 85), ("valueHigh", "工程值 2", 85), ("formula", "公式 (x=原始值)", 125) })
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = name, HeaderText = label, FillWeight = weight, ReadOnly = name == "source" });
         var sources = new List<(string Key, string Label)>();
-        for (var i = 0; i < 8; i++) sources.Add(($"AD:{i}", $"AD7606 CH{i + 1}"));
+        if (sensorIndex is null)
+            for (var i = 0; i < 8; i++) sources.Add(($"AD:{i}", $"AD7606 CH{i + 1}"));
         for (var i = 0; i < sensors.Count; i++)
+        {
+            if (sensorIndex is int only && only != i) continue;
             for (var offset = 0; offset < sensors[i].Quantity; offset++)
             {
                 var sensor = sensors[i];
                 sources.Add((EngineeringChannel.RsSource(i, sensor.SlaveAddress, sensor.Function, sensor.StartRegister, offset),
                     $"{sensor.Name} · {sensor.SlaveAddress}/{sensor.Function:X2} · 寄存器 {sensor.StartRegister + offset}"));
             }
-        foreach (var obsolete in existing.Where(c => !sources.Any(s => s.Key == c.Source)))
-            sources.Add((obsolete.Source, "未匹配 · " + obsolete.Source));
+        }
+        if (sensorIndex is null)
+            foreach (var obsolete in existing.Where(c => !sources.Any(s => s.Key == c.Source)))
+                sources.Add((obsolete.Source, "未匹配 · " + obsolete.Source));
+        var visibleKeys = sources.Select(s => s.Key).ToHashSet(StringComparer.Ordinal);
+        preservedChannels = existing.Where(c => !visibleKeys.Contains(c.Source)).ToList();
         foreach (var (key, label) in sources)
         {
             var c = existing.FirstOrDefault(x => x.Source == key);
-            var index = grid.Rows.Add(c is not null, label, c?.Name ?? label, c?.Unit ?? "", c?.RawLow ?? 0, c?.ValueLow ?? 0, c?.RawHigh ?? 1, c?.ValueHigh ?? 1);
+            var index = grid.Rows.Add(c is not null, c?.Signed16 ?? false, label, c?.Name ?? label, c?.Unit ?? "", c?.RawLow ?? 0, c?.ValueLow ?? 0, c?.RawHigh ?? 1, c?.ValueHigh ?? 1, c?.Formula ?? "");
             grid.Rows[index].Tag = key;
         }
         root.Controls.Add(grid, 0, 1);
+        grid.CurrentCellDirtyStateChanged += (_, _) => { if (grid.IsCurrentCellDirty) grid.CommitEdit(DataGridViewDataErrorContexts.Commit); };
+        grid.CellValueChanged += (_, e) =>
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0 || grid.Columns[e.ColumnIndex].Name != "formula") return;
+            var row = grid.Rows[e.RowIndex];
+            if (!string.IsNullOrWhiteSpace(Convert.ToString(row.Cells["formula"].Value))) row.Cells["use"].Value = true;
+        };
+        void ShowCalibration(bool visible)
+        {
+            foreach (var name in new[] { "rawLow", "valueLow", "rawHigh", "valueHigh" }) grid.Columns[name]!.Visible = visible;
+        }
+        ShowCalibration(false);
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(0, 8, 0, 0) };
         var save = new Button { Text = "保存配置", Width = 100, Height = 32 }; UiPalette.StyleButton(save, true);
         var cancel = new Button { Text = "取消", Width = 80, Height = 32, DialogResult = DialogResult.Cancel }; UiPalette.StyleButton(cancel);
-        save.Click += (_, _) => Save(); buttons.Controls.Add(save); buttons.Controls.Add(cancel); root.Controls.Add(buttons, 0, 2);
+        var calibration = new CheckBox { Text = "显示两点校准", AutoSize = true, Margin = new Padding(15, 7, 12, 0) };
+        calibration.CheckedChanged += (_, _) => ShowCalibration(calibration.Checked);
+        save.Click += (_, _) => Save(); buttons.Controls.Add(save); buttons.Controls.Add(cancel); buttons.Controls.Add(calibration); root.Controls.Add(buttons, 0, 2);
         Controls.Add(root); UiPalette.ApplyWorkbenchTheme(this); AcceptButton = save; CancelButton = cancel;
     }
     private void Save()
@@ -159,7 +185,7 @@ internal sealed class EngineeringDialog : Form
         try
         {
             if (!grid.EndEdit()) throw new InvalidOperationException("请先完成当前单元格编辑。");
-            var result = new List<EngineeringChannel>();
+            var result = new List<EngineeringChannel>(preservedChannels);
             foreach (DataGridViewRow row in grid.Rows)
             {
                 if (!Convert.ToBoolean(row.Cells["use"].Value)) continue;
@@ -171,8 +197,9 @@ internal sealed class EngineeringDialog : Form
                         throw new InvalidDataException($"{row.Cells["source"].Value}：{grid.Columns[name]!.HeaderText}不是有效数字。");
                     return value;
                 }
+                var unit = Convert.ToString(row.Cells["unit"].Value)?.Trim();
                 result.Add(new EngineeringChannel((string)row.Tag!, Convert.ToString(row.Cells["name"].Value)?.Trim() ?? "",
-                    Convert.ToString(row.Cells["unit"].Value)?.Trim() ?? "", Number("rawLow"), Number("rawHigh"), Number("valueLow"), Number("valueHigh")));
+                    string.IsNullOrWhiteSpace(unit) ? "无" : unit, Number("rawLow"), Number("rawHigh"), Number("valueLow"), Number("valueHigh"), Convert.ToString(row.Cells["formula"].Value)?.Trim() ?? "", Convert.ToBoolean(row.Cells["signed"].Value ?? false)));
             }
             EngineeringChannel.Validate(result);
             Result = result; DialogResult = DialogResult.OK; Close();

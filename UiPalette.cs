@@ -240,6 +240,14 @@ internal static class UiPalette
         grid.ColumnHeadersDefaultCellStyle.SelectionForeColor = Muted;
         grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(14, 0, 8, 0);
         grid.ColumnHeadersDefaultCellStyle.Font = MetaStrongFont;
+        // Preserve enough room for the complete header, including padding and sort glyph.
+        // Fill columns retain these minimums and the grid scrolls when space is limited.
+        foreach (DataGridViewColumn column in grid.Columns) EnsureHeaderFits(grid, column);
+        grid.ColumnAdded += (_, e) => EnsureHeaderFits(grid, e.Column);
+        grid.FontChanged += (_, _) =>
+        {
+            foreach (DataGridViewColumn column in grid.Columns) EnsureHeaderFits(grid, column);
+        };
         grid.DefaultCellStyle.BackColor = Surface;
         grid.DefaultCellStyle.ForeColor = Ink;
         grid.DefaultCellStyle.Padding = new Padding(13, 0, 8, 0);
@@ -269,6 +277,19 @@ internal static class UiPalette
                 e.InheritedRowStyle.BackColor = RowHover;
         };
         if (grid.Columns.Contains("state")) grid.CellPainting += PaintStatusCell;
+    }
+
+    private static void EnsureHeaderFits(DataGridView grid, DataGridViewColumn column)
+    {
+        if (string.IsNullOrWhiteSpace(column.HeaderText)) return;
+        var style = column.HeaderCell.InheritedStyle;
+        var font = style.Font ?? grid.ColumnHeadersDefaultCellStyle.Font ?? grid.Font;
+        var padding = style.Padding;
+        var textWidth = TextRenderer.MeasureText(column.HeaderText, font, Size.Empty,
+            TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width;
+        var sortWidth = column.SortMode == DataGridViewColumnSortMode.NotSortable ? 0 : 18;
+        var requiredWidth = textWidth + padding.Horizontal + sortWidth + 8;
+        column.MinimumWidth = Math.Max(column.MinimumWidth, requiredWidth);
     }
 
     private static void PaintStatusCell(object? sender, DataGridViewCellPaintingEventArgs e)

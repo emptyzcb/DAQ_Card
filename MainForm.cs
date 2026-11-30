@@ -99,6 +99,10 @@ internal sealed partial class MainForm : Form
     private readonly System.Windows.Forms.Timer editorDecorationTimer = new() { Interval = 450 };
     private readonly System.Windows.Forms.Timer externalProjectTimer = new() { Interval = 2000 };
     private readonly System.Windows.Forms.Timer communicationLogTimer = new() { Interval = 200 };
+    private readonly System.Windows.Forms.Timer reconnectTimer = new() { Interval = 3000 };
+    private bool resumePollingAfterReconnect;
+    private Guid? reconnectDeviceId;
+    private string reconnectEndpoint = "";
     private readonly object pendingLogLock = new();
     private readonly Queue<string> pendingLogMessages = new();
     private int droppedLogMessages;
@@ -214,6 +218,16 @@ internal sealed partial class MainForm : Form
         UiPalette.ApplyWorkbenchTheme(this);
         externalProjectTimer.Tick += (_, _) => CheckForExternalProjectChanges();
         communicationLogTimer.Tick += (_, _) => FlushCommunicationLog();
+        reconnectTimer.Tick += (_, _) =>
+        {
+            if (isConnecting || client.IsOpen) return;
+            if (selectedDeviceId != reconnectDeviceId ||
+                reconnectEndpoint != $"{hostInput.Text.Trim()}:{ethernetPortInput.Value}:{slaveAddressInput.Value}")
+            {
+                reconnectTimer.Stop(); resumePollingAfterReconnect = false; SetConnectedUi(false); return;
+            }
+            OnConnectClicked(reconnectTimer, EventArgs.Empty);
+        };
         Shown += (_, _) =>
         {
             externalProjectTimer.Start();
@@ -221,6 +235,23 @@ internal sealed partial class MainForm : Form
         };
         Activated += (_, _) => { if (externalProjectTimer.Enabled) CheckForExternalProjectChanges(); };
         client.LogMessage += OnClientLog;
+        client.ConnectionFaulted += error =>
+        {
+            var faultEpoch=Volatile.Read(ref connectionEpoch);
+            Ui(() =>
+            {
+                if (client.IsOpen || isConnecting || faultEpoch!=Volatile.Read(ref connectionEpoch)) return;
+                Interlocked.Increment(ref connectionEpoch);
+                resumePollingAfterReconnect = pollTask is not null;
+                reconnectDeviceId = selectedDeviceId;
+                reconnectEndpoint = $"{hostInput.Text.Trim()}:{ethernetPortInput.Value}:{slaveAddressInput.Value}";
+                StopPolling();
+                reconnectTimer.Start();
+                SetConnectedUi(false);
+                SetStatus("通信中断，正在等待自动重连；写入操作不会自动重试");
+                OnClientLog($"{DateTime.Now:HH:mm:ss.fff}  ERROR  {error.Message}；若刚执行写入，请先核对板卡状态。");
+            });
+        };
         pollIntervalInput.ValueChanged += (_, _) => pollIntervalMs = (int)pollIntervalInput.Value;
         pollIntervalMs = (int)pollIntervalInput.Value;
         FormClosing += OnFormClosing;
@@ -580,10 +611,6 @@ internal sealed partial class MainForm : Form
         actions.Controls.Add(deviceManagerButton);
         actions.Controls.Add(connectionSummaryButton);
         actions.Controls.Add(connectButton);
-        var boardNetworkButton = new Button();
-        StyleHeaderButton(boardNetworkButton, "板卡网络配置", 132);
-        boardNetworkButton.Click += OnBoardNetworkClicked;
-        actions.Controls.Add(boardNetworkButton);
         overview.Controls.Add(actions, 1, 0);
         header.Controls.Add(overview);
         headerHost = header;
@@ -631,6 +658,11 @@ internal sealed partial class MainForm : Form
         AddFieldGroup(bar, "端口", UiPalette.Surface, ethernetPortInput);
         ConfigureNumeric(slaveAddressInput, 1, 247, 1, 64);
         AddFieldGroup(bar, "Unit ID", UiPalette.Surface, slaveAddressInput);
+        var configureNetworkButton = new Button { Text = "查找设备 / 修改地址", AutoSize = true,
+            MinimumSize = new Size(160, 32), Margin = new Padding(12, 0, 0, 0) };
+        UiPalette.StyleButton(configureNetworkButton);
+        configureNetworkButton.Click += (_, _) => ShowBoardNetworkDialog();
+        bar.Controls.Add(configureNetworkButton);
         drawer.Controls.Add(bar);
         return drawer;
     }
@@ -1354,6 +1386,8 @@ internal sealed partial class MainForm : Form
         }
         editorDecorationTimer.Stop();
         editorDecorationTimer.Dispose();
+        reconnectTimer.Stop();
+        reconnectTimer.Dispose();
         connectCancellation?.Cancel();
         externalProjectTimer.Stop();
         externalProjectTimer.Dispose();

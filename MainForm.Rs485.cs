@@ -137,6 +137,16 @@ internal sealed partial class MainForm
         var stopColumn = new DataGridViewComboBoxColumn { Name = "stop", HeaderText = "停止位", Width = 76, FlatStyle = FlatStyle.Flat };
         stopColumn.Items.AddRange("1", "2");
         rs485Grid.Columns.Add(stopColumn);
+        baudColumn.Visible = parityColumn.Visible = stopColumn.Visible = false;
+        rs485Grid.Columns["slave"]!.Visible = functionColumn.Visible = rs485Grid.Columns["start"]!.Visible = rs485Grid.Columns["quantity"]!.Visible = false;
+        rs485Grid.Columns.Add(new DataGridViewButtonColumn { Name = "serialSettings", HeaderText = "通信参数", Text = "参数设置", UseColumnTextForButtonValue = true, Width = 94 });
+        rs485Grid.Columns.Add(new DataGridViewButtonColumn { Name = "conversionSettings", HeaderText = "物理量", Text = "公式配置", UseColumnTextForButtonValue = true, Width = 94 });
+        rs485Grid.CellContentClick += (_, e) =>
+        {
+            if (e.RowIndex < 0) return;
+            if (rs485Grid.Columns[e.ColumnIndex].Name == "serialSettings") EditRs485SerialSettings(rs485Grid.Rows[e.RowIndex]);
+            else if (rs485Grid.Columns[e.ColumnIndex].Name == "conversionSettings") EditEngineeringChannels(e.RowIndex);
+        };
         rs485Grid.Columns.Add(new DataGridViewTextBoxColumn
         {
             Name = "state", HeaderText = "采集状态", Width = 96, ReadOnly = true
@@ -172,8 +182,52 @@ internal sealed partial class MainForm
             config.BaudRate.ToString(System.Globalization.CultureInfo.InvariantCulture),
             config.Parity == "Even" ? "偶" : config.Parity == "Odd" ? "奇" : "无",
             config.StopBits.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "参数设置", "公式配置",
             "未下载",
             "--");
+    }
+
+    private void EditRs485SerialSettings(DataGridViewRow row)
+    {
+        rs485Grid.EndEdit();
+        using var dialog = new Form { Text = "RS485 通信参数", StartPosition = FormStartPosition.CenterParent,
+            FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
+            ClientSize = new Size(420, 390), Font = new Font("Microsoft YaHei UI", 9F), BackColor = UiPalette.Surface };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 9, Padding = new Padding(18) };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 115)); layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        var slave = new NumericUpDown { Minimum = 1, Maximum = 247, Dock = DockStyle.Fill, Value = ParseUShortCell(row, "slave", row.Index, "从站地址") };
+        var function = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+        function.Items.AddRange("03 保持寄存器", "04 输入寄存器"); function.SelectedItem = Convert.ToString(row.Cells["function"].Value);
+        var start = new TextBox { Dock = DockStyle.Fill, Text = Convert.ToString(row.Cells["start"].Value) };
+        var quantity = new NumericUpDown { Minimum = 1, Maximum = 16, Dock = DockStyle.Fill, Value = ParseUShortCell(row, "quantity", row.Index, "采集数量") };
+        var baud = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+        baud.Items.AddRange("1200", "2400", "4800", "9600", "19200", "38400", "57600", "115200");
+        var parity = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill }; parity.Items.AddRange("无", "偶", "奇");
+        var stop = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill }; stop.Items.AddRange("1", "2");
+        baud.SelectedItem = Convert.ToString(row.Cells["baud"].Value); parity.SelectedItem = Convert.ToString(row.Cells["parity"].Value); stop.SelectedItem = Convert.ToString(row.Cells["stop"].Value);
+        var controls = new[] { ("从站地址", (Control)slave), ("功能码", function), ("起始寄存器", start), ("寄存器数量", quantity), ("波特率", baud), ("校验", parity), ("停止位", stop) };
+        for (var i = 0; i < controls.Length; i++) { layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38)); layout.Controls.Add(new Label { Text = controls[i].Item1, AutoSize = true, Anchor = AnchorStyles.Left }, 0, i); layout.Controls.Add(controls[i].Item2, 1, i); }
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+        layout.Controls.Add(new Label { Text = "数据位固定 8 位；地址支持十进制或 0x 十六进制", AutoSize = true, ForeColor = UiPalette.Muted }, 0, 7); layout.SetColumnSpan(layout.GetControlFromPosition(0, 7)!, 2);
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
+        var save = new Button { Text = "确定", AutoSize = true }; UiPalette.StyleButton(save, true);
+        var cancel = new Button { Text = "取消", DialogResult = DialogResult.Cancel, AutoSize = true }; UiPalette.StyleButton(cancel);
+        buttons.Controls.Add(save); buttons.Controls.Add(cancel); layout.Controls.Add(buttons, 0, 8); layout.SetColumnSpan(buttons, 2);
+        save.Click += (_, _) =>
+        {
+            var text = (start.Text ?? string.Empty).Trim(); var hex = text.StartsWith("0x", StringComparison.OrdinalIgnoreCase);
+            if (!ushort.TryParse(hex ? text[2..] : text, hex ? System.Globalization.NumberStyles.AllowHexSpecifier : System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var address) || (uint)address + (uint)quantity.Value > 65536)
+            { MessageBox.Show(dialog, "请输入有效的起始寄存器和数量，地址范围不能超过 0xFFFF。", "通信参数", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            if (function.SelectedItem is null || baud.SelectedItem is null || parity.SelectedItem is null || stop.SelectedItem is null)
+            { MessageBox.Show(dialog, "请选择完整的通信参数。", "通信参数", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            row.Cells["slave"].Value = (ushort)slave.Value; row.Cells["function"].Value = function.SelectedItem;
+            row.Cells["start"].Value = $"0x{address:X4}"; row.Cells["quantity"].Value = (ushort)quantity.Value;
+            row.Cells["baud"].Value = baud.SelectedItem; row.Cells["parity"].Value = parity.SelectedItem; row.Cells["stop"].Value = stop.SelectedItem;
+            row.Cells["state"].Value = "需重新下载"; dialog.DialogResult = DialogResult.OK; dialog.Close();
+        };
+        dialog.Controls.Add(layout); dialog.AcceptButton = save; dialog.CancelButton = cancel;
+        dialog.ShowDialog(this);
     }
 
     private void RemoveSelectedRs485Rows()

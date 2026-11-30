@@ -12,6 +12,18 @@ internal sealed partial class MainForm
 {
     private async void OnConnectClicked(object? sender, EventArgs e)
     {
+        var automaticReconnect = ReferenceEquals(sender, reconnectTimer);
+        if (!automaticReconnect && reconnectTimer.Enabled)
+        {
+            reconnectTimer.Stop();
+            resumePollingAfterReconnect = false;
+            if (!isConnecting && !client.IsOpen)
+            {
+                SetConnectedUi(false);
+                SetStatus("已停止自动重连");
+                return;
+            }
+        }
         if (!client.IsOpen && !isConnecting) verifiedEngineeringRs485 = null;
         if (isConnecting)
         {
@@ -30,7 +42,7 @@ internal sealed partial class MainForm
         var host = hostInput.Text.Trim();
         var port = (int)ethernetPortInput.Value;
         var unitId = (byte)slaveAddressInput.Value;
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(9));
         connectCancellation = timeout;
         userCancelledConnect = false;
         isConnecting = true;
@@ -42,7 +54,9 @@ internal sealed partial class MainForm
         SetStatus("正在连接以太网...");
         try
         {
-            await openConnection(host, port, unitId, timeout.Token);
+            await NetworkConnectionRetry.ExecuteAsync(
+                token => openConnection(host,port,unitId,token),timeout.Token,
+                onAttempt: attempt => SetStatus($"正在连接以太网（{attempt}/3）..."));
             timeout.Token.ThrowIfCancellationRequested();
             if (IsDisposed || Disposing)
             {
@@ -52,9 +66,13 @@ internal sealed partial class MainForm
             firmwareStatsSupported = true;
             PrepareTrendForDevice(host, port, unitId);
             Interlocked.Increment(ref connectionEpoch);
+            var resumePolling = automaticReconnect && resumePollingAfterReconnect;
+            reconnectTimer.Stop();
+            resumePollingAfterReconnect = false;
             SetConnectedUi(true);
             SetStatus("已连接，正在探测以太网链路...");
             ProbeLinkAsync();
+            if (resumePolling) StartPolling();
         }
         catch (OperationCanceledException)
         {
@@ -64,11 +82,19 @@ internal sealed partial class MainForm
             SetStatus(message);
             OnClientLog($"{DateTime.Now:HH:mm:ss.fff}  ERROR  {message}");
         }
+        catch (BoardAddressConflictException ex)
+        {
+            client.Close();
+            if (IsDisposed || Disposing) return;
+            SetStatus(ex.Message);
+            OnClientLog($"{DateTime.Now:HH:mm:ss.fff}  ERROR  {ex.Message}");
+            MessageBox.Show(this, ex.Message, "连接失败：IP 地址冲突", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
         catch (Exception ex)
         {
             client.Close();
             if (IsDisposed || Disposing) return;
-            SetStatus("连接失败");
+            SetStatus($"连接失败：{ex.Message}");
             OnClientLog($"{DateTime.Now:HH:mm:ss.fff}  ERROR  连接失败：{ex.Message}");
         }
         finally
@@ -85,6 +111,8 @@ internal sealed partial class MainForm
 
     private void Disconnect()
     {
+        reconnectTimer.Stop();
+        resumePollingAfterReconnect = false;
         verifiedEngineeringRs485 = null;
         Interlocked.Increment(ref connectionEpoch);
         StopPolling();
@@ -245,6 +273,7 @@ internal sealed partial class MainForm
                 {
                     linkStats = client.ReadHoldingRegisters(0x0060, 4);
                 }
+                catch (ModbusConnectionLostException) { throw; }
                 catch (Exception ex)
                 {
                     firmwareStatsSupported = false;
@@ -260,6 +289,7 @@ internal sealed partial class MainForm
                     rs485ObservedAt = DateTime.Now;
                     nextRs485TelemetryPollUtc = DateTime.UtcNow.AddSeconds(1);
                 }
+                catch (ModbusConnectionLostException) { throw; }
                 catch (Exception ex)
                 {
                     nextRs485TelemetryPollUtc = DateTime.UtcNow.AddSeconds(5);
@@ -469,7 +499,7 @@ internal sealed partial class MainForm
         ethernetPortInput.Enabled = !connected;
         slaveAddressInput.Enabled = !connected;
         refreshPortsButton.Enabled = !connected;
-        connectButton.Text = connected ? "断开以太网" : "连接以太网";
+        connectButton.Text = connected ? "断开以太网" : reconnectTimer.Enabled ? "停止重连" : "连接以太网";
         connectButton.BackColor = connected ? UiPalette.Red : UiPalette.Blue;
         pollIntervalInput.Enabled = connected;
         pollNowButton.Enabled = connected;

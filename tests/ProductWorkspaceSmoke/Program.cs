@@ -66,9 +66,14 @@ internal static class Program
             Application.DoEvents();
             var originalStatus = sensors.Rows[0].Cells["state"].Value;
             sensors.Rows[0].Cells["state"].Value = "正常";
-            sensors.CurrentCell = sensors.Rows[0].Cells["slave"];
-            Check(sensors.BeginEdit(true), "RS485 address must remain editable after theming.");
-            Check(sensors.EndEdit(), "RS485 address edit did not finish.");
+            Check(!sensors.Columns["slave"]!.Visible && !sensors.Columns["function"]!.Visible &&
+                !sensors.Columns["start"]!.Visible && !sensors.Columns["quantity"]!.Visible,
+                "Communication fields must be grouped in the settings dialog.");
+            Check(sensors.Columns["serialSettings"] is DataGridViewButtonColumn,
+                "Communication settings entry must remain available.");
+            sensors.CurrentCell = sensors.Rows[0].Cells["sensorName"];
+            Check(sensors.BeginEdit(true), "RS485 sensor name must remain editable after theming.");
+            Check(sensors.EndEdit(), "RS485 name edit did not finish.");
             Capture("rs485-table");
             sensors.Rows[0].Cells["state"].Value = originalStatus;
             tabs.SelectedIndex = 2; Capture("editor");

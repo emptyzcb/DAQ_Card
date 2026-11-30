@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:wfi="clr-namespace:System.Windows.Forms.Integration;assembly=WindowsFormsIntegration"
         Title="设备工作台" Width="1460" Height="880" MinWidth="1100" MinHeight="680"
-        WindowStartupLocation="CenterScreen" Background="{StaticResource CanvasBrush}"
+        WindowStartupLocation="Manual" Background="{StaticResource CanvasBrush}"
         FontFamily="Microsoft YaHei UI" FontSize="13">
     <Grid>
         <Grid.ColumnDefinitions>

@@ -1,5 +1,11 @@
 using IndustrialFieldDataAcquisitionTerminal;
 
+var formula = new EngineeringChannel("RS:0:1:03:0:0", "温度", "℃", 0, 1, 0, 1, "(x-20)/10", true);
+EngineeringChannel.Validate(new[] { formula });
+if (Math.Abs(formula.Convert(65526) - (-3)) > 1e-9) throw new Exception("signed formula conversion failed");
+if (!double.IsNaN((formula with { Formula = "1/(x-x)" }).Convert(1))) throw new Exception("invalid formula result must not be valid");
+try { EngineeringChannel.Validate(new[] { formula with { Formula = "x+" } }); throw new Exception("invalid formula accepted"); } catch (InvalidDataException) { }
+
 var directory = Path.Combine(Path.GetTempPath(), "daq-trend-smoke-" + Guid.NewGuid().ToString("N"));
 try
 {

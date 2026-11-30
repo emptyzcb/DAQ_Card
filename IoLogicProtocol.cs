@@ -245,7 +245,7 @@ internal sealed class IoLogicDownloadService
             }
             catch
             {
-                // 保留原始下载错误；MCU 仍会继续使用旧配置。
+                // 保留原始错误；若激活应答丢失，必须重新读取板卡确认实际状态。
             }
 
             throw;

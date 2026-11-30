@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\ModbusTcpClient.cs" Link="ModbusTcpClient.cs" />
+    <Compile Include="..\..\BoardNetworkService.cs" Link="BoardNetworkService.cs" />
   </ItemGroup>
 </Project>
