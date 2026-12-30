@@ -1,0 +1,12 @@
+page{background:#f2f5f8;color:#182c44;font-size:28rpx}
+.page{padding:36rpx 28rpx 60rpx}.headline,.row,.pins{display:flex;align-items:center;justify-content:space-between;gap:16rpx}
+.headline{font-size:46rpx;font-weight:700;margin:8rpx 8rpx 36rpx}.badge{font-size:24rpx;color:#226253;background:#d9eee9;border-radius:12rpx;padding:10rpx 18rpx}
+.card{background:#fff;border:1rpx solid #e2e8ef;border-radius:22rpx;padding:28rpx;margin-bottom:22rpx}.sub{font-size:32rpx;font-weight:600}
+.small,.muted,.footer{color:#65768a;font-size:25rpx}.footer{line-height:1.7;padding:0 12rpx}.edit,.pins,.key,.controls{margin:24rpx 0}
+input{min-width:0;flex:1;height:82rpx;padding:0 20rpx;border:2rpx solid #d8e0e9;border-radius:14rpx}
+button{margin:0!important;width:auto!important;padding:0 26rpx!important;font-size:28rpx!important;line-height:84rpx!important;border-radius:14rpx;color:#244e8d;background:#eaf0f9}
+button:after{border:none}.controls button{flex:1}.primary{background:#1859b9;color:white}.stop{background:#feeceb;color:#b03d30}button[disabled]{opacity:.46}
+.ok,.on{color:#007458}.values{display:flex;flex-wrap:wrap}.metric{width:50%;padding-top:30rpx}.num{font-size:36rpx;font-weight:600;line-height:1.6}
+.pins{gap:10rpx}.pins text{flex:1;text-align:center;background:#f0f3f7;padding:16rpx 0;border-radius:10rpx;font-size:26rpx}.pins .on{background:#cef3e4;font-weight:600}
+.notice{margin-top:20rpx;line-height:1.6;color:#915100}
+.select{background:#eaf0f9;color:#244e8d;padding:18rpx 22rpx;border-radius:14rpx;margin-bottom:14rpx}

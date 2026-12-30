@@ -1,49 +1,58 @@
-# Build outputs
-MDK-ARM/F430VI/
+# Device-specific settings, credentials and workstation data
+**/*.local.h
+**/.env
+**/.env.*
+**/project.private.config.json
+**/project_locations.json*
+**/rs485-sensors.json
+**/devices.json
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.pem
+**/*.kdbx
+**/*.lnk
+**/board_edge*/
+**/*.WebView2/
+**/EBWebView/
+**/.vs/
+**/.vscode/
+**/.idea/
+**/__pycache__/
+**/node_modules/
+**/tmp/
+**/obj/
+**/bin/
 **/Objects/
 **/Listings/
-**/RTE/
-
-# Large unused CMSIS DSP package
-Drivers/CMSIS/DSP/
-
-# Keil generated artifacts
+**/MDK-ARM/F430VI/
+**/build-deploy/
+**/build_wifi*/
+*.uvguix.*
+*.uvoptx
+*.pdb
+*.log
+*.tmp
+*.bak
+*.pyc
 *.o
-*.d
 *.crf
+*.d
 *.lst
 *.map
-*.htm
-*.build_log.htm
 *.axf
 *.hex
-*.bin
 *.elf
-*.lnp
-*.sct
-*.dep
-
-# Keil user/session files
-*.uvguix.*
-*.uvgui.*
-*.uvoptx
-*.uvopt
-
-# Editor and OS files
-tmp/
-.vscode/
-.idea/
-__pycache__/
-*.pyc
-*.swp
-*.tmp
+*.bin
+*.7z
+*.rar
+*.zip
+*.img.xz
+~$*
 Thumbs.db
 desktop.ini
-
-# This repository is the production MCU firmware only. Test firmware and the
-# PC host application live in sibling directories and must not be copied here.
-Host/
-Tools/
-
-# Local build/test logs
-*.log
+/共用资料/项目管理/
+/共用资料/整理清单/
+/共用资料/参考技术资料/
+/V1.4/06_历史版本/工程整包/
+/V1.4/06_历史版本/上位机发布/

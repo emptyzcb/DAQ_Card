@@ -1,0 +1,3 @@
+#pragma once
+#define FIXED_WIFI_SSID "YOUR_2G_WIFI"
+#define FIXED_WIFI_PASSWORD "REPLACE_ME"

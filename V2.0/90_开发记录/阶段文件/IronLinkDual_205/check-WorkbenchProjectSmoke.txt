@@ -1,0 +1,3 @@
+Storage: portable roundtrip, independent copies, backup, stale-write conflict, version/path/schema rejection passed.
+UI: offline restore, selected page/device, isolated RS485 edits, unsaved code archive, reopen, trend selection and local catalog preservation passed.
+Test artifacts: %TEMP%\workbench-smoke-0c1062c962b3427281283d9122d8ef68

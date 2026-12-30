@@ -1,0 +1,6 @@
+#ifndef TEST_BSP_AD7606_H
+#define TEST_BSP_AD7606_H
+
+#define BSP_AD7606_CHANNEL_COUNT 8U
+
+#endif

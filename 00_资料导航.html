@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>IronLink-DAQ · 工程资料</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f8;color:#1a2534;font:16px/1.55 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif}
+main{max-width:1160px;padding:36px 32px 28px;margin:auto}h1,h2,h3,p{margin:0}h1{font-size:30px;font-weight:650;line-height:1.3}
+h1 span{font-size:22px;font-weight:500;color:#445163;margin-left:14px}p{color:#455368;font-size:14px;margin:9px 0 20px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+section,.ref{border:1px solid #d8dfe7;background:white;border-radius:9px;padding:19px 24px}
+section{--ink:#2355a1;border-top:4px solid var(--ink)}.second{--ink:#006a59}
+header{display:flex;align-items:center;gap:20px;flex-wrap:wrap;border-bottom:1px solid #e0e4e9;padding-bottom:12px;line-height:1.25}
+h2{font-size:29px}header span{font-weight:550;font-size:16px}h3{font-size:15px;margin:17px 0 5px}
+a{color:var(--ink,#214d8a);text-decoration:underline;text-underline-offset:4px;text-decoration-color:#b6c5d5}h2 a{text-decoration:none}
+a:hover,a:focus{background:#eff5f8;text-decoration:underline;text-decoration-thickness:2px}a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.entry{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 19px;padding:4px 0;font-size:15px;overflow-wrap:anywhere}
+small{color:#516174;font-size:13px} .ref{margin-top:18px;padding:14px 24px}.ref h3{margin:0;min-width:100px}.ref .entry{gap:5px 19px}
+footer{margin-top:16px;font-size:14px;color:#425169}footer div{margin-top:5px}strong{color:#1d2d40;margin-right:7px}
+@media(max-width:900px){main{padding:22px 16px}.split{grid-template-columns:1fr}section,.ref{padding:15px 17px}header{gap:12px}h1 span{font-size:18px}}
+@media print{@page{size:A4 landscape;margin:12mm}body{background:white;font-size:10pt}main{padding:0}.split{display:grid;grid-template-columns:1fr 1fr;gap:5mm}section,.ref{padding:3mm 4mm}.entry,footer,p,small{font-size:9pt}.entry{padding:1.5pt 0}h3{margin:7pt 0 2pt}a{text-decoration:none}.ref{margin-top:4mm}}
+</style></head><body><main>
+<h1>IronLink-DAQ<span>工程资料</span></h1>
+<p>请先将整个仓库下载到本机。按板卡型号选择版本，点击版本号可查看该版本的全部资料。</p>
+<div class="split"><section class="first">
+<header><h2><a href="V1.4/">V1.4</a></h2><span>4 路继电器、4 路晶体管</span></header>
+<h3>开发与使用</h3>
+<div class="entry"><a href="V1.4/01_%E4%B8%BB%E6%8E%A7%E5%9B%BA%E4%BB%B6/IronLink-DAQ-code/MDK-ARM/">STM32 主控工程</a><small>Keil 打开 F430VI.uvprojx</small></div>
+<div class="entry"><a href="V1.4/02_%E4%B8%8A%E4%BD%8D%E6%9C%BA/IronLink-DAQ-%E4%B8%8A%E4%BD%8D%E6%9C%BA/%E8%BF%90%E8%A1%8C%E7%A8%8B%E5%BA%8F/">上位机运行目录</a><small>运行 DeviceWorkbench.Wpf.exe · 11 月 30 日归档版</small></div>
+<div class="entry"><a href="V1.4/02_%E4%B8%8A%E4%BD%8D%E6%9C%BA/IronLink-DAQ-%E4%B8%8A%E4%BD%8D%E6%9C%BA/WpfWorkbench/">上位机源码</a><a href="V1.4/01_%E4%B8%BB%E6%8E%A7%E5%9B%BA%E4%BB%B6/IronLink-DAQ-code/Docs/board_pin_map.md">引脚对照</a><a href="V1.4/01_%E4%B8%BB%E6%8E%A7%E5%9B%BA%E4%BB%B6/IronLink-DAQ-code/PROJECT_STATUS.md">工程说明</a></div>
+<div class="entry"><a href="V1.4/02_%E4%B8%8A%E4%BD%8D%E6%9C%BA/%E7%94%A8%E6%88%B7%E5%B7%A5%E7%A8%8B/Projects/">用户工程</a><a href="V1.4/05_%E8%AF%B4%E6%98%8E%E6%96%87%E6%A1%A3/%E8%AE%BE%E5%A4%87%E5%B7%A5%E4%BD%9C%E5%8F%B0%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E%E4%B9%A6.docx">设备工作台使用说明书</a></div>
+<h3>硬件与文档</h3>
+<div class="entry"><a href="V1.4/04_%E7%A1%AC%E4%BB%B6%E8%B5%84%E6%96%99/%E7%89%A9%E6%96%99%E6%B8%85%E5%8D%95/BOM_%E9%87%87%E9%9B%86%E5%8D%A1.xlsx">物料清单</a><a href="V1.4/05_%E8%AF%B4%E6%98%8E%E6%96%87%E6%A1%A3/%E6%9D%BF%E5%8D%A1%E6%A0%87%E6%B3%A8%E5%9B%BE/IronLink-DAQ_%E6%8A%80%E6%9C%AF%E8%AF%B4%E6%98%8E_A4_%E7%AB%AF%E5%AD%90%E7%AE%80%E5%8C%96%E7%89%88.pdf">板卡标注图 · A4</a><a href="V1.4/04_%E7%A1%AC%E4%BB%B6%E8%B5%84%E6%96%99/%E4%BA%9A%E5%85%8B%E5%8A%9B%E7%BB%93%E6%9E%84/">亚克力结构图</a></div>
+<div class="entry"><a href="V1.4/05_%E8%AF%B4%E6%98%8E%E6%96%87%E6%A1%A3/%E9%A1%B9%E7%9B%AE%E4%BB%8B%E7%BB%8D/">项目介绍与编程手册</a><a href="V1.4/04_%E7%A1%AC%E4%BB%B6%E8%B5%84%E6%96%99/%E6%97%A9%E6%9C%9F%E5%8E%9F%E7%90%86%E5%9B%BE%E4%B8%8EV1.3%E7%89%A9%E6%96%99%E8%A1%A8/">早期原理图及 V1.3 物料表</a></div>
+<h3>测试与历史版本</h3>
+<div class="entry"><a href="V1.4/03_%E6%B5%8B%E8%AF%95%E7%A8%8B%E5%BA%8F/IronLink-DAQ-codeTest/MDK-ARM/">板卡测试工程</a><a href="V1.4/03_%E6%B5%8B%E8%AF%95%E7%A8%8B%E5%BA%8F/test_DAQ_card/">早期测试工程</a></div>
+<div class="entry"><a href="V1.4/06_%E5%8E%86%E5%8F%B2%E7%89%88%E6%9C%AC/TCP%E4%BF%AE%E6%94%B9%E5%89%8D/">TCP 修改前</a><a href="V1.4/90_%E5%BC%80%E5%8F%91%E8%AE%B0%E5%BD%95/">开发记录</a><a href="V1.4/06_%E5%8E%86%E5%8F%B2%E7%89%88%E6%9C%AC/">全部历史版本</a></div>
+</section><section class="second">
+<header><h2><a href="V2.0/">V2.0</a></h2><span>2 路继电器、2 路晶体管</span></header>
+<h3>开发与使用</h3>
+<div class="entry"><a href="V2.0/01_%E4%B8%BB%E6%8E%A7%E5%9B%BA%E4%BB%B6/IronLink-DAQ-code_V2/MDK-ARM/">STM32 主控工程</a><small>Keil 打开 F430VI.uvprojx</small></div>
+<div class="entry"><a href="V2.0/02_%E4%B8%8A%E4%BD%8D%E6%9C%BA/IronLink-DAQ-%E4%B8%8A%E4%BD%8D%E6%9C%BA/%E8%BF%90%E8%A1%8C%E7%A8%8B%E5%BA%8F/">上位机运行目录</a><small>运行 DeviceWorkbench.Wpf.exe · V2.0 配套版</small></div>
+<div class="entry"><a href="V2.0/02_%E4%B8%8A%E4%BD%8D%E6%9C%BA/IronLink-DAQ-%E4%B8%8A%E4%BD%8D%E6%9C%BA/WpfWorkbench/">上位机源码</a><a href="V2.0/01_%E4%B8%BB%E6%8E%A7%E5%9B%BA%E4%BB%B6/IronLink-DAQ-code_V2/Docs/board_pin_map.md">引脚对照</a><a href="V2.0/01_%E4%B8%BB%E6%8E%A7%E5%9B%BA%E4%BB%B6/IronLink-DAQ-code_V2/PROJECT_STATUS.md">工程说明</a></div>
+<div class="entry"><a href="V2.0/06_WiFi/WIFI_code_%E6%BA%90%E7%A0%81%E5%BF%AB%E7%85%A7/">WiFi 源码快照</a><a href="V2.0/02_%E4%B8%8A%E4%BD%8D%E6%9C%BA/IronLink-DAQ-%E4%B8%8A%E4%BD%8D%E6%9C%BA/%E8%BF%90%E8%A1%8C%E7%A8%8B%E5%BA%8F/Docs/WiFi%E6%8E%A5%E5%85%A5%E8%AF%B4%E6%98%8E.txt">WiFi 接入说明</a></div>
+<h3>硬件与文档</h3>
+<div class="entry"><a href="V2.0/04_%E7%A1%AC%E4%BB%B6%E8%B5%84%E6%96%99/%E7%89%A9%E6%96%99%E6%B8%85%E5%8D%95/BOM_V2.0_%E5%88%86%E7%B1%BB%E6%95%B4%E7%90%86.xlsx">物料清单 · 分类版</a><a href="V2.0/04_%E7%A1%AC%E4%BB%B6%E8%B5%84%E6%96%99/%E7%89%A9%E6%96%99%E6%B8%85%E5%8D%95/">全部物料表</a><a href="V2.0/04_%E7%A1%AC%E4%BB%B6%E8%B5%84%E6%96%99/%E8%B0%83%E8%AF%95%E5%AE%9A%E4%BD%8D/IronLink-DAQ_V2_W5500_%E7%84%8A%E7%82%B9%E5%AE%9A%E4%BD%8D.html">W5500 焊点定位</a></div>
+<div class="entry"><a href="V2.0/05_%E8%AF%B4%E6%98%8E%E6%96%87%E6%A1%A3/DAQ_800_V2.0_%E9%87%87%E9%9B%86%E6%8E%A7%E5%88%B6%E5%8D%A1%E5%8F%8A%E9%85%8D%E5%A5%97%E8%BD%AF%E4%BB%B6%E5%8F%82%E6%95%B0.docx">采集控制卡及配套软件参数</a><a href="V2.0/05_%E8%AF%B4%E6%98%8E%E6%96%87%E6%A1%A3/">全部文档</a></div>
+<h3>独立测试工程</h3>
+<div class="entry"><a href="V2.0/03_%E6%B5%8B%E8%AF%95%E7%A8%8B%E5%BA%8F/IronLink-DAQ-code_V2_LED/">LED 闪烁</a><a href="V2.0/03_%E6%B5%8B%E8%AF%95%E7%A8%8B%E5%BA%8F/IronLink-DAQ-code_V2_LED_HSE/">外部晶振</a><a href="V2.0/03_%E6%B5%8B%E8%AF%95%E7%A8%8B%E5%BA%8F/IronLink-DAQ-code_V2_Servo/">舵机 PWM</a><a href="V2.0/03_%E6%B5%8B%E8%AF%95%E7%A8%8B%E5%BA%8F/IronLink-DAQ-code_V2_4G/">4G 通信</a></div>
+<div class="entry"><a href="V2.0/90_%E5%BC%80%E5%8F%91%E8%AE%B0%E5%BD%95/%E9%98%B6%E6%AE%B5%E6%96%87%E4%BB%B6/">各阶段调试记录</a></div>
+</section></div><div class="ref"><div class="entry"><h3>共用资料</h3><a href="%E5%85%B1%E7%94%A8%E8%B5%84%E6%96%99/%E7%A4%BA%E4%BE%8B%E6%95%B0%E6%8D%AE/%E8%AF%AF%E5%B7%AE%E5%88%86%E6%9E%90%E7%A4%BA%E4%BE%8B%E6%95%B0%E6%8D%AE.csv">误差分析示例数据</a><a href="%E5%85%B1%E7%94%A8%E8%B5%84%E6%96%99/%E8%BD%AF%E4%BB%B6%E7%B4%A0%E6%9D%90/">软件素材</a><a href="README.md">仓库说明</a></div></div>
+<footer><div><strong>设备设置</strong>两代上位机可能共用本机的设备列表和传感器配置。连接板卡前，请核对 IP 和控制工程。</div>
+<div><strong>版本历史</strong>历史工程与阶段测试记录用于版本对照。请优先选用本代的主控固件和配套上位机。</div></footer>
+</main></body></html>

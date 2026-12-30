@@ -1,0 +1,49 @@
+<view class="page">
+  <view class="headline"><text>IronLink DAQ</text><text class="badge">V2 · WiFi</text></view>
+  <view class="card">
+    <view class="row"><text class="sub">板卡无线 IP</text><text class="small">TCP 5000</text></view>
+    <view class="row edit"><input value="{{ip}}" disabled="{{connected||waiting}}" placeholder="填写路由器分配的 IP" bindinput="ipInput"/><button bindtap="toggle" class="primary">{{connected||waiting?'断开':'连接'}}</button></view>
+    <view class="row"><text class="{{valid?'ok':'muted'}}">{{status}}</text><text wx:if="{{valid}}" class="small">{{updated}}</text></view>
+  </view>
+  <block wx:if="{{valid}}">
+    <view class="card">
+      <view class="row"><text class="sub">模拟采集</text><text class="small">— 表示数据无效</text></view>
+      <view class="values"><view class="metric" wx:for="{{values}}" wx:key="name">
+        <view class="small">{{item.name}}</view><text class="num">{{item.v}}</text></view></view>
+    </view>
+    <view class="card">
+      <view class="row"><text class="sub">输入与输出</text><text class="small">绿色表示有效电平</text></view>
+      <view class="pins"><text wx:for="{{inputs}}" wx:key="label" class="{{item.on?'on':''}}">{{item.label}}</text></view>
+      <view class="pins"><text wx:for="{{outputs}}" wx:key="label" class="{{item.on?'on':''}}">{{item.label}}</text></view>
+      <view class="row"><text>电流输出设定</text><text>{{sample.output_mA}} mA</text></view>
+    </view>
+    <view class="card">
+      <view class="row"><text class="sub">RS485 传感器</text>
+        <picker mode="selector" value="{{sensorIndex}}" range="{{sensorList}}" bindchange="sensorChange">
+          <view class="select">{{sensorList[sensorIndex]}} ▾</view>
+        </picker>
+      </view>
+      <view wx:if="{{!sensorIndex}}" class="small">选择与上位机采集表对应的序号，显示寄存器原始值。</view>
+      <view wx:elif="{{sensor}}">
+        <view class="row"><text>{{sensor.status}}</text><text class="small">累计错误 {{sensor.errors}}</text></view>
+        <view wx:if="{{sensor.slave}}" class="small">站号 {{sensor.slave}} · 功能码 {{sensor.fc}}</view>
+        <view class="values"><view class="metric" wx:for="{{sensor.values}}" wx:key="offset">
+          <view class="small">寄存器 +{{index}}</view><text class="num">{{item.value}}</text>
+        </view></view>
+      </view>
+      <view wx:else class="small">正在读取…</view>
+    </view>
+  </block>
+  <view class="card">
+    <view class="row"><text class="sub">控制程序</text><text wx:if="{{valid}}">{{controller}} · 模式 {{sample.mode}}</text></view>
+    <input class="key" password maxlength="32" placeholder="控制密钥（仅控制时需要）" bindinput="keyInput"/>
+    <view class="row controls">
+      <button disabled="{{!valid||working}}" class="primary" bindtap="send" data-action="start">启动板上程序</button>
+      <button disabled="{{!valid||working}}" class="stop" bindtap="send" data-action="stop">停止程序</button>
+    </view>
+    <view class="row edit"><input type="number" maxlength="5" placeholder="命令字 0–65535" bindinput="commandInput"/><button disabled="{{!valid||working}}" bindtap="send" data-action="command">写入</button></view>
+    <view class="small">命令字回读 {{valid?sample.remote:'—'}} · 不直接控制输出</view>
+    <view wx:if="{{notice}}" class="notice">{{notice}}</view>
+  </view>
+  <view class="footer">断开连接或离开此页面后，板上程序仍可独立运行。</view>
+</view>

@@ -1,0 +1,14 @@
+{
+  "projectName": "\u793A\u4F8B\u4EE3\u7801",
+  "sourceFile": "io_logic_user.c",
+  "manualFile": "\u7F16\u7A0B\u624B\u518C.txt",
+  "libraryFiles": [
+    "Library/io_logic_library.h",
+    "Library/io_logic_types.h",
+    "Library/io_logic_input.h",
+    "Library/io_logic_output.h",
+    "Library/io_logic_timer.h",
+    "Library/io_logic_analog.h"
+  ],
+  "projectId": "fdd2b8d9-604a-41c4-8d06-ed627fe57709"
+}

@@ -1,0 +1,12 @@
+{
+  "pages": [
+    "pages/home/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "采集终端",
+    "navigationBarBackgroundColor": "#f2f5f8",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f2f5f8"
+  },
+  "style": "v2"
+}

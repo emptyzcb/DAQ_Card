@@ -1,0 +1,97 @@
+form size={Width=1480, Height=940} client={Width=1462, Height=893} font=Microsoft YaHei UI 10pt
+
+=== SHELL TREE ===
+TableLayoutPanel           0,   42  1462x851  '' font=Microsoft YaHei UI 10pt back=#F5F6F8 fore=#000000
+  Panel                      0,   42   248x851  '' font=Microsoft YaHei UI 10pt back=#FBFCFD fore=#000000
+    FlowLayoutPanel           12,  146   224x705  '' font=Microsoft YaHei UI 10pt back=#FBFCFD fore=#000000
+      FlowLayoutPanel           12,  146   224x50   '' font=Microsoft YaHei UI 10pt back=#FBFCFD fore=#000000
+        NavItem                   12,  146   224x42   '我的设备' font=Microsoft YaHei UI 10.5pt back=#FBFCFD fore=#3C4350
+      FlowLayoutPanel           12,  204   224x212  '' font=Microsoft YaHei UI 10pt back=#FBFCFD fore=#000000
+        Label                     12,  204   224x36   'DAQ-800 设备工作区' font=Microsoft YaHei UI 10pt bold back=#FBFCFD fore=#16191F
+        NavItem                   12,  240   224x42   '实时监视' font=Microsoft YaHei UI 10.5pt back=#FBFCFD fore=#2E4DC8
+        NavItem                   12,  284   224x42   'RS485' font=Microsoft YaHei UI 10.5pt back=#FBFCFD fore=#3C4350
+        NavItem                   12,  328   224x42   '程序编译器' font=Microsoft YaHei UI 10.5pt back=#FBFCFD fore=#3C4350
+        NavItem                   12,  372   224x42   '趋势分析' font=Microsoft YaHei UI 10.5pt back=#FBFCFD fore=#3C4350
+      FlowLayoutPanel           12,  424   224x210  '' font=Microsoft YaHei UI 10pt back=#FBFCFD fore=#000000
+        Label                     12,  424   224x34   '通用工具' font=Microsoft YaHei UI 9pt bold back=#FBFCFD fore=#667085
+        NavItem                   12,  458   224x42   '串口' font=Microsoft YaHei UI 10.5pt back=#FBFCFD fore=#3C4350
+        NavItem                   12,  502   224x42   '通信测试' font=Microsoft YaHei UI 10.5pt back=#FBFCFD fore=#3C4350
+        NavItem                   12,  546   224x42   'CAN' font=Microsoft YaHei UI 10.5pt back=#FBFCFD fore=#3C4350
+        NavItem                   12,  590   224x42   '工具箱' font=Microsoft YaHei UI 10.5pt back=#FBFCFD fore=#3C4350
+    Label                     12,  851   224x30   'DAQ-800 · 设备工作台' font=Microsoft YaHei UI 8.5pt back=#FBFCFD fore=#667085
+    TableLayoutPanel          12,   58   224x88   '' font=Microsoft YaHei UI 10pt back=#FBFCFD fore=#000000
+      PictureBox                16,   85    34x34   '' font=Microsoft YaHei UI 10pt back=#FBFCFD fore=#000000
+      TableLayoutPanel          64,   74   149x56   '' font=Microsoft YaHei UI 10pt back=#FBFCFD fore=#000000
+        Label                     64,   74   106x30   '设备工作台' font=Microsoft YaHei UI 11.5pt bold back=#FBFCFD fore=#16191F
+        Label                     64,  106   149x24   'DAQ-800 · 现场采集' font=Microsoft YaHei UI 9pt back=#FBFCFD fore=#667085
+  TableLayoutPanel         251,   45  1208x845  '' font=Microsoft YaHei UI 10pt back=#F5F6F8 fore=#000000
+    CardPanel                271,   65  1168x105  '' font=Microsoft YaHei UI 10pt back=#FFFFFF fore=#000000
+      TableLayoutPanel         295,   81  1124x73   '' font=Microsoft YaHei UI 10pt back=#FFFFFF fore=#000000
+        TableLayoutPanel         295,   81  1124x73   '' font=Microsoft YaHei UI 10pt back=#FFFFFF fore=#000000
+          TableLayoutPanel         295,   81   410x73   '' font=Microsoft YaHei UI 10pt back=#FFFFFF fore=#000000
+            Label                    295,   81   402x45   'DAQ-800 · 多源采集控制器' font=Microsoft YaHei UI 18pt bold back=#FFFFFF fore=#16191F
+            Label                    295,  130   410x24   'DAQ-800 · 192.168.1.10:5000 · Unit 1 · 目标周…' font=Microsoft YaHei UI 9pt back=#FFFFFF fore=#667085
+          FlowLayoutPanel          874,   91   545x38   '' font=Microsoft YaHei UI 10pt back=#FFFFFF fore=#000000
+            StatusPill               874,   97   112x26   '' font=Microsoft YaHei UI 9pt back=#FFFFFF fore=#000000
+            Button                  1002,   91   132x38   '返回工作台' font=Microsoft YaHei UI 10pt back=#FFFFFF fore=#16191F
+            Button                  1142,   91   129x38   '网络设置 ▾' font=Microsoft YaHei UI 10pt back=#FFFFFF fore=#16191F
+            Button                  1279,   91   132x38   '连接以太网' font=Microsoft YaHei UI 10pt bold back=#3E63DD fore=#FFFFFF
+    StatusStrip              251,  178  1208x34   '' font=Microsoft YaHei UI 9pt back=#F5F6F8 fore=#16191F
+    SplitContainer           254,  215  1202x672  '' font=Microsoft YaHei UI 10pt back=#F5F6F8 fore=#000000
+      SplitterPanel            254,  215  1202x492  '' font=Microsoft YaHei UI 10pt back=#F5F6F8 fore=#000000
+        ContentTabControl        254,  215  1202x492  '' font=Microsoft YaHei UI 10pt back=#F0F0F0 fore=#000000
+          TabPage                  254,  215  1202x492  '实时监视' font=Microsoft YaHei UI 10pt back=#F5F6F8 fore=#000000
+            TableLayoutPanel         274,  223  1162x468  '' font=Microsoft YaHei UI 10pt back=#F5F6F8 fore=#000000
+              TableLayoutPanel         274,  223  1162x100  '' font=Microsoft YaHei UI 10pt back=#F5F6F8 fore=#000000
+                Panel                    274,  223  1162x60   '' font=Microsoft YaHei UI 10pt back=#F5F6F8 fore=#000000
+                  Label                    274,  223  1162x32   '实时采集数据' font=Microsoft YaHei UI 11pt bold back=#F5F6F8 fore=#16191F
+                  Label                    274,  263  1162x20   '板卡寄存器实时快照 · 数值随采集周期刷新' font=Microsoft YaHei UI 9pt back=#F5F6F8 fore=#667085
+                FlowLayoutPanel          274,  283   702x44   '' font=Microsoft YaHei UI 10pt back=#F5F6F8 fore=#000000
+                  TableLayoutPanel         274,  287   200x29   '' font=Microsoft YaHei UI 10pt back=#FFFFFF fore=#000000
+                  Button                   494,  283   115x38   '立即采集' font=Microsoft YaHei UI 10pt back=#F1F3F6 fore=#A3ABB9
+                  Button                   617,  283   115x38   '开始轮询' font=Microsoft YaHei UI 10pt back=#F1F3F6 fore=#A3ABB9
+                  Label                    748,  295    96x24   '实际间隔：--' font=Microsoft YaHei UI 9pt back=#F5F6F8 fore=#667085
+                  Button                   844,  283   132x38   '工程量配置' font=Microsoft YaHei UI 10pt back=#FFFFFF fore=#16191F
+              TableLayoutPanel         274,  335  1162x96   '' font=Microsoft YaHei UI 10pt back=#F5F6F8 fore=#000000
+                StatTile                 274,  335   278x96   '' font=Microsoft YaHei UI 10pt back=#F5F6F8 fore=#000000
+                StatTile                 564,  335   278x96   '' font=Microsoft YaHei UI 10pt back=#F5F6F8 fore=#000000
+                StatTile                 854,  335   278x96   '' font=Microsoft YaHei UI 10pt back=#F5F6F8 fore=#000000
+                StatTile                1144,  335   292x96   '' font=Microsoft YaHei UI 10pt back=#F5F6F8 fore=#000000
+              Label                    274,  439  1162x30   '最近接收：--' font=Microsoft YaHei UI 9pt back=#F5F6F8 fore=#667085
+              CardPanel                274,  469  1162x222  '' font=Microsoft YaHei UI 10pt back=#F5F6F8 fore=#000000
+                DataGridView             282,  477  1146x206  '' font=Microsoft YaHei UI 10pt back=#F5F6F8 fore=#000000
+                  VScrollBar              1407,  477    21x206  '' font=Microsoft YaHei UI 10pt back=#F5F6F8 fore=#000000
+      SplitterPanel            254,  719  1202x168  '' font=Microsoft YaHei UI 10pt back=#F5F6F8 fore=#000000
+        CardPanel                274,  719  1162x156  '' font=Microsoft YaHei UI 10pt back=#F5F6F8 fore=#000000
+          Panel                    286,  777  1138x86   '' font=Microsoft YaHei UI 10pt back=#FFFFFF fore=#000000
+            RichTextBox              294,  781  1128x82   '' font=Consolas 10pt back=#FFFFFF fore=#4B5566
+          TableLayoutPanel         286,  719  1138x58   '' font=Microsoft YaHei UI 10pt back=#FFFFFF fore=#000000
+            Panel                    286,  719   761x54   '' font=Microsoft YaHei UI 10pt back=#FFFFFF fore=#000000
+              Label                    286,  719   761x32   '通信日志' font=Microsoft YaHei UI 11pt bold back=#FFFFFF fore=#16191F
+              Label                    286,  753   761x20   '收发报文与错误事件' font=Microsoft YaHei UI 9pt back=#FFFFFF fore=#667085
+            Label                   1047,  732   175x23   'TX 0 · RX 0 · 错误 0' font=Consolas 9pt back=#FFFFFF fore=#667085
+            FlowLayoutPanel         1238,  731   184x30   '' font=Microsoft YaHei UI 10pt back=#FFFFFF fore=#000000
+              Button                  1238,  731    88x30   '保存日志' font=Microsoft YaHei UI 10pt back=#FFFFFF fore=#16191F
+              Button                  1334,  731    88x30   '清空日志' font=Microsoft YaHei UI 10pt back=#FFFFFF fore=#16191F
+Panel                      0,    0  1462x42   '' font=Microsoft YaHei UI 10pt back=#E6E9EE fore=#000000
+  ToolStrip                  0,    0  1462x41   '' font=Microsoft YaHei UI 10pt back=#FFFFFF fore=#16191F
+
+=== METRICS ===
+sidebar 'moduleNavigation' bounds={X=0,Y=0,Width=248,Height=851} back=#FBFCFD font=Microsoft YaHei UI 10pt
+header 'connectionHeader' bounds={X=20,Y=20,Width=1168,Height=105} back=#FFFFFF font=Microsoft YaHei UI 10pt
+grid rowTemplate=46 headerHeight=44 headerFont=Microsoft YaHei UI 9pt bold
+tile kpiLink      bounds={X=0,Y=0,Width=278,Height=96} visible=True
+tile kpiInterval  bounds={X=290,Y=0,Width=278,Height=96} visible=True
+tile kpiAd        bounds={X=580,Y=0,Width=278,Height=96} visible=True
+tile kpiIo        bounds={X=870,Y=0,Width=292,Height=96} visible=True
+navitem '实时监视' bounds={X=0,Y=36,Width=224,Height=42} visible=True font=Microsoft YaHei UI 10.5pt
+navitem 'RS485' bounds={X=0,Y=80,Width=224,Height=42} visible=True font=Microsoft YaHei UI 10.5pt
+navitem '程序编译器' bounds={X=0,Y=124,Width=224,Height=42} visible=True font=Microsoft YaHei UI 10.5pt
+navitem '趋势分析' bounds={X=0,Y=168,Width=224,Height=42} visible=True font=Microsoft YaHei UI 10.5pt
+navitem '串口' bounds={X=0,Y=34,Width=224,Height=42} visible=True font=Microsoft YaHei UI 10.5pt
+navitem '通信测试' bounds={X=0,Y=78,Width=224,Height=42} visible=True font=Microsoft YaHei UI 10.5pt
+navitem 'CAN' bounds={X=0,Y=122,Width=224,Height=42} visible=True font=Microsoft YaHei UI 10.5pt
+navitem '工具箱' bounds={X=0,Y=166,Width=224,Height=42} visible=True font=Microsoft YaHei UI 10.5pt
+
+=== PROBLEMS ===
+none

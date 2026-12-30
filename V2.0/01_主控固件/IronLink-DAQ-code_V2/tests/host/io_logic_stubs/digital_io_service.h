@@ -1,0 +1,18 @@
+#ifndef TEST_IO_LOGIC_DIGITAL_IO_SERVICE_H
+#define TEST_IO_LOGIC_DIGITAL_IO_SERVICE_H
+
+#include <stdint.h>
+
+#define DIGITAL_IO_SERVICE_FREQ_CLASS_NONE 0U
+#define DIGITAL_IO_SERVICE_FREQ_CLASS_LOW 1U
+#define DIGITAL_IO_SERVICE_FREQ_CLASS_NORMAL 2U
+#define DIGITAL_IO_SERVICE_FREQ_CLASS_HIGH 3U
+#define DIGITAL_IO_SERVICE_FREQ_CLASS_OVER 4U
+
+uint32_t DIGITAL_IO_SERVICE_GetFrequencyHz(uint8_t channel);
+uint32_t DIGITAL_IO_SERVICE_GetLastPulseAgeMs(uint8_t channel, uint32_t now_ms);
+uint8_t DIGITAL_IO_SERVICE_GetExternalMode(void);
+void DIGITAL_IO_SERVICE_AllOutputsOff(void);
+void DIGITAL_IO_SERVICE_SetOutputMask(uint16_t mask);
+
+#endif

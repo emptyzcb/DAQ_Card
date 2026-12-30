@@ -1,0 +1,5 @@
+#ifndef ANALOG_TEST_BOARD_PINS_H
+#define ANALOG_TEST_BOARD_PINS_H
+#define BOARD_DO_I_MCU_Pin 1U
+#define BOARD_DO_U_MCU_Pin 2U
+#endif

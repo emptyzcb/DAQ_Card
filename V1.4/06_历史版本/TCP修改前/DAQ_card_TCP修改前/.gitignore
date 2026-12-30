@@ -1,0 +1,49 @@
+# Build outputs
+MDK-ARM/F430VI/
+**/Objects/
+**/Listings/
+**/RTE/
+
+# Large unused CMSIS DSP package
+Drivers/CMSIS/DSP/
+
+# Keil generated artifacts
+*.o
+*.d
+*.crf
+*.lst
+*.map
+*.htm
+*.build_log.htm
+*.axf
+*.hex
+*.bin
+*.elf
+*.lnp
+*.sct
+*.dep
+
+# Keil user/session files
+*.uvguix.*
+*.uvgui.*
+*.uvoptx
+*.uvopt
+
+# Editor and OS files
+tmp/
+.vscode/
+.idea/
+__pycache__/
+*.pyc
+*.swp
+*.tmp
+Thumbs.db
+desktop.ini
+
+# This repository is the production MCU firmware only. Test firmware and the
+# PC host application live in sibling directories and must not be copied here.
+Host/
+Tools/
+
+# Local build/test logs
+*.log

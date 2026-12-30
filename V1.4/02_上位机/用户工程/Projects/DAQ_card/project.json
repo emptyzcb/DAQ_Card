@@ -1,0 +1,5 @@
+{
+  "projectName": "DAQ_card",
+  "sourceFile": "io_logic_user.c",
+  "libraryFile": "Library/io_logic_library.c"
+}

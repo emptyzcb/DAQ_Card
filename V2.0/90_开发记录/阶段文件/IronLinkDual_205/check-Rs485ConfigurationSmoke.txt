@@ -1,0 +1,1 @@
+RS485 configuration protocol smoke test passed.

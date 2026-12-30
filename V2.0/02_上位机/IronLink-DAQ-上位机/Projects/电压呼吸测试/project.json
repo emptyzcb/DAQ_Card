@@ -1,0 +1,14 @@
+{
+  "projectName": "电压呼吸测试",
+  "sourceFile": "io_logic_user.c",
+  "manualFile": "编程手册.txt",
+  "libraryFiles": [
+    "Library/io_logic_analog.h",
+    "Library/io_logic_input.h",
+    "Library/io_logic_library.h",
+    "Library/io_logic_output.h",
+    "Library/io_logic_timer.h",
+    "Library/io_logic_types.h"
+  ],
+  "projectId": "8a54f28a-a190-4acd-9d8a-9783cff70647"
+}

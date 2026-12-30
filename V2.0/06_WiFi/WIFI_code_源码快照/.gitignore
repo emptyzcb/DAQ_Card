@@ -1,0 +1,12 @@
+/build*/
+/sdkconfig
+/sdkconfig.old
+/main/*.local.h
+
+/*.log
+
+/sdkconfig.ironlink*
+!/sdkconfig.ironlink.defaults
+/miniprogram/project.private.config.json
+__pycache__/
+/dist_ironlink/

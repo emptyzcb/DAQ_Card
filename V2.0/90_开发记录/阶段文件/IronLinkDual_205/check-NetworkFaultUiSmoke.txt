@@ -1,0 +1,1 @@
+Timeout closes connection, reconnects, and resumes polling without replaying writes.

@@ -1,0 +1,2 @@
+.\host\tests\SensorFormulaSmoke\Program.cs(47,5): warning CS8600: 将 null 文本或可能的 null 值转换为不可为 null 类型。 [.\host\tests\SensorFormulaSmoke\SensorFormulaSmoke.csproj]
+PASS: sensor-specific dialog filters rows and preserves unrelated and obsolete formulas
